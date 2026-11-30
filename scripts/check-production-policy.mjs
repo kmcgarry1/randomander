@@ -11,10 +11,6 @@ if (!existsSync(distRoot) || !statSync(distRoot).isDirectory()) {
 const inspectedExtensions = new Set(['.css', '.html', '.js', '.mjs'])
 const forbiddenPatterns = [
   {
-    label: 'automated EDHREC JSON endpoint',
-    pattern: /json\.edhrec\.com/i,
-  },
-  {
     label: 'Google Fonts stylesheet host',
     pattern: /fonts\.googleapis\.com/i,
   },

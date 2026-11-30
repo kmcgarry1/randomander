@@ -17,7 +17,7 @@
   <body>
     <main>
       <h1>Randomander privacy notice</h1>
-      <p class="updated">Draft updated 11 August 2026; owner approval is required before 1.0.</p>
+      <p class="updated">Draft updated 30 November 2026; owner approval is required before 1.0.</p>
 
       <h2>Who controls the app</h2>
       <p>
@@ -37,8 +37,10 @@
       <h2>External requests</h2>
       <p>
         New draws request card data from Scryfall, and displaying card art or mana symbols can request
-        Scryfall-hosted assets. The public build does not make automated requests for EDHREC deck counts
-        or themes. Opening Scryfall, EDHREC, or marketplace links sends you to the service you selected,
+        Scryfall-hosted assets. Confirming Generate or Retry in the theme dialog requests the EDHREC
+        tag catalogue or the selected commander/pair associations, unless a valid local cache is available.
+        No theme request runs merely because a commander is drawn. Generated results stay in memory;
+        compact candidate lists may be stored in the disposable response cache. Opening Scryfall, EDHREC, or marketplace links sends you to the service you selected,
         which applies its own privacy policy. Requests can disclose ordinary network information such as
         IP address, browser headers, the requested URL, and request time to those services.
       </p>
@@ -48,7 +50,7 @@
         <a href="https://scryfall.com/docs/api">Scryfall</a> supplies card data, images, price snapshots,
         and allowlisted marketplace destinations. Randomander is not produced by or endorsed by Scryfall,
         does not process purchases, and has no stated affiliate relationship with those marketplaces.
-        EDHREC is an independent outbound inspiration destination in the public build.
+        EDHREC supplies theme/tag candidates and is an independent outbound inspiration destination.
       </p>
       <p>
         Randomander is unofficial fan content permitted under Wizards of the Coast's

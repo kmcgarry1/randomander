@@ -33,6 +33,8 @@ import {
   isBackgroundCard,
   type ScryfallCard,
 } from "../../lib/scryfall";
+import ThemeGeneratorDialog from "./components/ThemeGeneratorDialog.vue";
+import { useThemeGenerator } from "./composables/useThemeGenerator";
 import HeroStage from "./components/HeroStage.vue";
 import ChoiceOptionsSection from "./components/ChoiceOptionsSection.vue";
 import DrawBackdrop from "./components/DrawBackdrop.vue";
@@ -157,6 +159,11 @@ const systemReducedMotion = ref(true);
 const motionAvailable = ref(false);
 const isRevealActive = ref(false);
 const revealComplete = ref(false);
+const {
+  target: themeTarget, restricted: themeRestricted, loading: themeLoading,
+  error: themeError, available: themeAvailable, open: openTheme,
+  result: themeResult, generate: generateTheme, close: closeTheme,
+} = useThemeGenerator(revealComplete);
 const saveCapacityDialogOpen = ref(false);
 const actionAnnouncement = ref("");
 const randomizeButtonRef = ref<HTMLButtonElement | null>(null);
@@ -695,6 +702,9 @@ const handleErrorDismiss = async () => {
           <ChoiceOptionsSection
             v-if="isChoiceMode && choices.length"
             :choices="choices"
+            :theme-available="themeAvailable"
+            :theme-result="themeResult"
+            @generate-theme="openTheme"
             :is-loading="isLoading || revealInProgress"
             :show-links="display.showLinks && revealComplete"
             :price-provider="display.priceProvider"
@@ -709,6 +719,9 @@ const handleErrorDismiss = async () => {
           <HeroStage
             v-else
             :hero-card-name="heroTitle"
+            :theme-available="themeAvailable(0)"
+            :theme-result="themeResult(0)"
+            @generate-theme="openTheme(0)"
             :hero-cards="heroCards"
             :hero-scryfall-url="heroScryfallUrl"
             :hero-edhrec-url="heroEdhrecUrl"
@@ -766,6 +779,15 @@ const handleErrorDismiss = async () => {
       </section>
 
     </div>
+    <ThemeGeneratorDialog
+      v-if="themeTarget"
+      :target-name="themeTarget.name"
+      v-model:restricted="themeRestricted"
+      :loading="themeLoading"
+      :error="themeError"
+      @generate="generateTheme"
+      @cancel="closeTheme"
+    />
     <SavedCapacityDialog
       v-if="saveCapacityDialogOpen"
       :target-label="heroTitle"

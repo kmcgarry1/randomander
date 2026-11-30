@@ -29,7 +29,7 @@ The supported runtimes are Node.js `^22.12.0` and `^24.0.0`. CI verifies both LT
 
 The 1.0 browser baseline is Chrome/Edge 112+, Firefox 112+, and Safari/iOS Safari 16.4+. Vite emits ES2020 syntax. CI uses Playwright's bundled Chromium, Firefox, and WebKit engines on desktop plus Chromium/WebKit phone emulation; release sign-off still requires current physical iOS Safari and Android Chrome checks.
 
-No API key, `.env` file, local database, or application server is required. The public browser build makes automated requests only to Scryfall and its documented asset hosts. EDHREC is user-initiated outbound navigation; its internal JSON adapter is enabled only for tests or a future separately approved release.
+No API key, `.env` file, local database, or application server is required. The public browser build requests Scryfall and its documented asset hosts. EDHREC theme candidates are fetched only after Generate/Retry confirmation; automatic post-draw metadata stays disabled.
 
 ### First setup
 
@@ -160,7 +160,7 @@ Double-faced-card presentation uses `layout` plus two usable `card_faces[].image
 
 ### EDHREC
 
-The public build must remain link-only unless written permission or an owner-approved legal basis is recorded. `npm run build` scans `dist` and fails if the automated JSON endpoint is present. Keep outbound destinations HTTPS/host-allowlisted and never turn a card result failure into an automatic EDHREC fallback.
+The theme-generator change permits explicit user-requested candidate lookups in the build and CSP. The release approval basis remains tracked in docs/legal-service-review.md; do not claim that implementation authorization supplies third-party permission. Automatic metadata remains test-only. Keep outbound destinations HTTPS/host-allowlisted and never turn a card result failure into an automatic EDHREC fallback.
 
 Vitest enables the internal adapter so its parser, test-only deck-threshold path, and metadata state machine remain regression-covered. Display-loader changes must preserve distinct idle, loading, successful-data, successful-empty, and error states plus explicit retry. A failed optional metadata lookup must not invalidate an otherwise successful Scryfall result.
 

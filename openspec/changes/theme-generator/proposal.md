@@ -10,6 +10,7 @@ After finding a commander, users need a deckbuilding direction. A random EDHREC 
 - Open a scope dialog explaining the full EDHREC theme/tag pool and providing an unchecked checkbox to restrict generation to the selected commander or pair.
 - Choose one uniformly random, deduplicated entry from the selected full pool; display it with an EDHREC link filtered to the command zone's colour identity.
 - Handle unavailable associations, empty pools, failed requests, cancellation, and changed commanders without silently changing scope.
+- Enable user-requested theme lookups in production by updating the endpoint build policy, CSP, deployment checks and privacy documentation; automatic metadata features remain disabled.
 - Keep existing metadata badges, saved/history records, and display preferences compatible. Theme results are session-only; deck generation and saving themes are out of scope.
 
 ## Capabilities

@@ -1,6 +1,6 @@
 # Operations and upstream-outage runbook
 
-Randomander is a static client application with direct browser dependencies on Scryfall and, only when separately approved/enabled, EDHREC metadata. The project has no application server, account database, or remote copy of local History/Saved data.
+Randomander is a static client application with direct browser dependencies on Scryfall and, when a user confirms theme generation, EDHREC candidate data. The project has no application server, account database, or remote copy of local History/Saved data.
 
 ## Monitoring and ownership
 
@@ -26,7 +26,7 @@ The synthetic smoke proves availability and deployment policy, not the live lega
 | --- | --- | --- |
 | Scryfall 429/cooldown | Stop immediately; show upstream failure/cooldown; allow retry only after the bounded interval. | Do not bypass or retry through the limit. Review request counts and recent releases. |
 | Scryfall 4xx/5xx/network | Preserve any prior valid result; distinguish upstream failure; permit a later retry. | Confirm upstream status with one bounded check. Roll back if a client release multiplied traffic. |
-| EDHREC unavailable | A valid card remains valid; metadata shows error/retry, never false empty content. | Keep automated metadata off unless approved; if enabled, respect permission/rate conditions and disable on sustained failure. |
+| EDHREC unavailable | A valid card remains valid; metadata shows error/retry, never false empty content. | Automatic metadata stays off. For user-requested theme lookups, respect documented release conditions, preserve scope on retry, and disable on sustained failure. |
 | Browser storage blocked/full | Continue in memory; clearly state changes are not durable and offer a retry/clear-data path. | Do not solicit stored payloads. Link troubleshooting and test the quota/security boundary. |
 | CSP/header/cache smoke failure | Treat as deployment-policy regression. | Stop promotion or roll back immediately; do not weaken the smoke to match a bad deployment. |
 | Accessibility/layout regression | Preserve report details without personal data and identify affected input/AT/browser. | Roll back when a critical flow is blocked; otherwise provide an owner/timeline and validate with the affected AT. |
