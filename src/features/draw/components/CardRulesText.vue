@@ -48,7 +48,7 @@ const textFaces = computed<TextFace[]>(() => {
     class="min-w-0 max-w-full rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-3"
     :aria-label="`Card text for ${card.name}`"
   >
-    <p class="m3-label">CARD TEXT</p>
+    <p class="m3-label">Card text</p>
     <div class="mt-2 min-w-0 max-w-full space-y-3">
       <article
         v-for="face in textFaces"
@@ -60,11 +60,11 @@ const textFaces = computed<TextFace[]>(() => {
         </h4>
         <p
           v-if="showIdentity"
-          class="max-w-full break-words text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)] [overflow-wrap:anywhere]"
+          class="max-w-full break-words text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)] [overflow-wrap:anywhere]"
         >
           {{ face.typeLine }}
         </p>
-        <p class="max-w-full whitespace-pre-line break-words text-sm leading-6 [overflow-wrap:anywhere]">
+        <p class="max-w-full whitespace-pre-line break-words text-base leading-6 [overflow-wrap:anywhere]">
           <span class="sr-only">Oracle text: </span>
           <span v-if="face.oracleText">{{ face.oracleText }}</span>
           <span v-else class="italic text-[var(--md-sys-color-on-surface-variant)]">

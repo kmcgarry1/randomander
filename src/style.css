@@ -163,7 +163,8 @@
   a:focus-visible,
   input:focus-visible,
   select:focus-visible,
-  textarea:focus-visible {
+  textarea:focus-visible,
+  summary:focus-visible {
     outline: 3px solid var(--md-sys-color-focus-ring);
     outline-offset: 2px;
     box-shadow: 0 0 0 7px var(--md-sys-color-focus-ring-contrast);
@@ -229,11 +230,11 @@
 
   .m3-label {
     color: var(--md-sys-color-on-surface-variant);
-    font-size: 0.68rem;
+    @apply text-sm;
     font-weight: 700;
-    letter-spacing: 0.11em;
+    letter-spacing: normal;
     line-height: 1rem;
-    text-transform: uppercase;
+    text-transform: none;
   }
 
   .m3-button,
@@ -297,7 +298,7 @@
     gap: 0.55rem;
     border-radius: 3px;
     padding: 0.65rem 1.35rem;
-    font-size: 0.8125rem;
+    @apply text-sm;
     font-weight: 700;
     line-height: 1.25rem;
     letter-spacing: 0.01em;
@@ -375,6 +376,11 @@
     line-height: 1rem;
   }
 
+  button.m3-chip {
+    @apply min-h-11 min-w-11 text-sm;
+    border-color: var(--md-sys-color-outline);
+  }
+
   .m3-chip[aria-pressed="true"],
   .m3-chip--selected {
     border-color: transparent;
@@ -401,7 +407,7 @@
     background: transparent;
     color: var(--md-sys-color-on-surface-variant);
     cursor: pointer;
-    font-size: 0.8rem;
+    @apply text-sm;
     font-weight: 650;
     transition:
       background-color var(--md-sys-motion-duration-medium) var(--md-sys-motion-standard),

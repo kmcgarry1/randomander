@@ -224,7 +224,7 @@ const openOptions = (event: MouseEvent) => {
           v-for="destination in destinations"
           :key="destination.id"
           type="button"
-          class="group relative flex min-h-[4.25rem] w-full flex-col items-center justify-center gap-1 px-1 text-[0.68rem] font-bold uppercase tracking-[0.04em] transition-colors"
+          class="group relative flex min-h-[4.25rem] w-full flex-col items-center justify-center gap-1 px-1 text-sm font-semibold tracking-[0.04em] transition-colors"
           :class="
             activeDestination === destination.id
               ? 'text-[var(--md-sys-color-on-primary-container)]'
@@ -268,7 +268,7 @@ const openOptions = (event: MouseEvent) => {
         v-for="destination in destinations"
         :key="`mobile-${destination.id}`"
         type="button"
-        class="min-w-0 flex flex-col items-center justify-center gap-1 break-words border-t-[3px] border-transparent text-center text-[0.68rem] font-bold uppercase leading-tight tracking-[0.04em] text-[var(--md-sys-color-on-surface-variant)] [overflow-wrap:anywhere]"
+        class="min-w-0 flex flex-col items-center justify-center gap-1 break-words border-t-[3px] border-transparent text-center text-sm font-semibold leading-tight tracking-[0.04em] text-[var(--md-sys-color-on-surface-variant)] [overflow-wrap:anywhere]"
         :class="{
           'text-[var(--md-sys-color-on-primary-container)]':
             activeDestination === destination.id,

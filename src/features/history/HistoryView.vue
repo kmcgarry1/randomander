@@ -173,7 +173,7 @@ const confirmCapacitySave = async () => {
           <ClockIcon class="h-4 w-4" aria-hidden="true" />
           <span>{{ history.length }} pull{{ history.length === 1 ? "" : "s" }}</span>
         </div>
-        <p class="mt-2 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+        <p class="mt-2 text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]">
           History keeps the {{ MAX_HISTORY }} most recent pulls. Older pulls are
           removed automatically.
         </p>
@@ -229,7 +229,7 @@ const confirmCapacitySave = async () => {
         No pulls yet.
       </h3>
       <p
-        class="mt-2 max-w-sm text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]"
+        class="mt-2 max-w-sm text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
       >
         Draw a commander or spark to start your history.
       </p>
@@ -259,7 +259,7 @@ const confirmCapacitySave = async () => {
             </h3>
             <time
               :datetime="record.createdAt"
-              class="mt-1 block text-xs text-[var(--md-sys-color-on-surface-variant)]"
+              class="mt-1 block text-sm text-[var(--md-sys-color-on-surface-variant)]"
             >
               {{ formatDate(record.createdAt) }}
             </time>
@@ -293,7 +293,7 @@ const confirmCapacitySave = async () => {
                 Option {{ index + 1 }}
               </p>
               <p
-                class="mt-1 line-clamp-2 text-sm font-medium leading-5 text-[var(--md-sys-color-on-surface)]"
+                class="mt-1 line-clamp-2 text-base font-medium leading-6 text-[var(--md-sys-color-on-surface)]"
               >
                 {{ getGroupLabel(group) }}
               </p>

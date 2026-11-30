@@ -2,10 +2,10 @@
 
 ## 1. Readable foundations (P1; U1, U9, U10)
 
-- [ ] 1.1 Add focused browser assertions for computed typography, 44px standalone targets, and readable selected/focus states on Draw and supporting panels; verify they expose the current undersized labels before implementation.
-- [ ] 1.2 Apply the typography roles and sentence-case functional labels in AppShell, shared controls, and touched view headings; verify computed sizes meet interface-legibility and enlarged root fonts reflow correctly.
-- [ ] 1.3 Simplify redundant nested surfaces in Draw and Filters using existing tokens and Tailwind utilities; verify light/dark screenshots retain card prominence and measured text/control contrast meets the specification.
-- [ ] 1.4 Add the typography, hit-area, and theme-check procedure to docs/testing.md; run focused accessibility/focus tests and record the passing results before the foundation checkpoint commit.
+- [x] 1.1 Add focused browser assertions for computed typography, 44px standalone targets, and readable selected/focus states on Draw and supporting panels; verify they expose the current undersized labels before implementation.
+- [x] 1.2 Apply the typography roles and sentence-case functional labels in AppShell, shared controls, and touched view headings; verify computed sizes meet interface-legibility and enlarged root fonts reflow correctly.
+- [x] 1.3 Simplify redundant nested surfaces in Draw and Filters using existing tokens and Tailwind utilities; verify light/dark screenshots retain card prominence and measured text/control contrast meets the specification.
+- [x] 1.4 Add the typography, hit-area, and theme-check procedure to docs/testing.md; run focused accessibility/focus tests and record the passing results before the foundation checkpoint commit.
 
 ## 2. Mode and filter discovery (P1; U2, U5, U6)
 

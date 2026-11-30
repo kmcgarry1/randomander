@@ -534,7 +534,7 @@ const handleErrorDismiss = async () => {
     <p
       v-if="showingCachedData"
       role="status"
-      class="mb-4 rounded-lg bg-[var(--md-sys-color-secondary-container)] p-3 text-sm text-[var(--md-sys-color-on-secondary-container)]"
+      class="mb-4 rounded-lg bg-[var(--md-sys-color-secondary-container)] p-3 text-base text-[var(--md-sys-color-on-secondary-container)]"
     >
       Showing cached data while fresh card data is unavailable.
     </p>
@@ -554,7 +554,7 @@ const handleErrorDismiss = async () => {
         Filters
         <span
           v-if="activeFilterCount"
-          class="grid min-w-6 place-items-center rounded-full bg-[var(--md-sys-color-on-secondary-container)] px-1.5 py-0.5 text-xs text-[var(--md-sys-color-secondary-container)]"
+          class="grid min-w-6 place-items-center rounded-full bg-[var(--md-sys-color-on-secondary-container)] px-1.5 py-0.5 text-sm text-[var(--md-sys-color-secondary-container)]"
         >
           {{ activeFilterCount }}
         </span>
@@ -565,20 +565,20 @@ const handleErrorDismiss = async () => {
       <aside class="m3-card m3-card--filled min-w-0 overflow-hidden p-3 lg:sticky lg:top-8 lg:p-5">
         <div class="flex min-h-11 items-center justify-between gap-3 lg:block">
           <div class="min-w-0">
-            <p class="m3-label">DRAW MODE</p>
+            <p class="m3-label">Draw mode</p>
             <div class="mt-1 flex min-w-0 items-center gap-2">
               <h2 class="min-w-0 break-words text-lg font-bold lg:text-xl">
                 {{ activeModeLabel }}
               </h2>
               <span
                 v-if="activeFilterCount"
-                class="shrink-0 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2 py-0.5 text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] lg:hidden"
+                class="shrink-0 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2 py-0.5 text-sm font-semibold text-[var(--md-sys-color-on-secondary-container)] lg:hidden"
               >
                 {{ activeFilterCount }} filter{{ activeFilterCount === 1 ? "" : "s" }}
               </span>
             </div>
             <p
-              class="mt-1 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)] lg:hidden"
+              class="mt-1 text-base leading-6 text-[var(--md-sys-color-on-surface-variant)] lg:hidden"
             >
               {{ activeModeDescription }}
             </p>
@@ -626,7 +626,7 @@ const handleErrorDismiss = async () => {
               </span>
               <span
                 :id="`draw-mode-${option.id}-description`"
-                class="mt-1 block break-words text-xs leading-5"
+                class="mt-1 block break-words text-sm leading-5"
               >
                 {{ option.description }}
               </span>
@@ -635,10 +635,10 @@ const handleErrorDismiss = async () => {
 
           <div class="mt-5 border-t border-[var(--md-sys-color-outline-variant)] pt-4">
             <div class="flex items-center justify-between gap-3">
-              <p class="m3-label">ACTIVE FILTERS</p>
+              <p class="m3-label">Active filters</p>
               <button
                 type="button"
-                class="m3-button m3-button--text min-h-8 px-2 py-1 text-xs !text-[var(--md-sys-color-on-surface)]"
+                class="m3-button m3-button--text min-h-11 px-2 py-1 text-sm !text-[var(--md-sys-color-on-surface)]"
                 @click="openOptions"
               >
                 Edit
@@ -649,7 +649,7 @@ const handleErrorDismiss = async () => {
                 {{ chip }}
               </span>
             </div>
-            <p v-else class="mt-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            <p v-else class="mt-2 text-base text-[var(--md-sys-color-on-surface-variant)]">
               No filters applied.
             </p>
           </div>
@@ -692,7 +692,7 @@ const handleErrorDismiss = async () => {
             </span>
             <button
               type="button"
-              class="m3-button min-h-9 bg-[var(--md-sys-color-inverse-on-surface)] px-4 py-1.5 text-xs text-[var(--md-sys-color-inverse-surface)]"
+              class="m3-button min-h-11 bg-[var(--md-sys-color-inverse-on-surface)] px-4 py-1.5 text-sm text-[var(--md-sys-color-inverse-surface)]"
               @click="skipReveal"
             >
               Skip reveal

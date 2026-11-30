@@ -170,7 +170,7 @@ useModalFocus(dialogRef, close, {
               <span class="min-w-0">
                 <span class="block text-sm font-semibold">{{ item.label }}</span>
                 <span
-                  class="mt-0.5 block text-xs leading-5"
+                  class="mt-0.5 block text-sm leading-5"
                   :class="
                     mode === item.id
                       ? 'text-[var(--md-sys-color-on-primary-container)]'
@@ -185,13 +185,13 @@ useModalFocus(dialogRef, close, {
         </section>
 
         <div class="mt-4 grid gap-4 lg:grid-cols-[1.45fr_1fr]">
-          <section class="m3-card p-4 sm:p-5">
+          <section class="border-t border-[var(--md-sys-color-outline-variant)] py-4 sm:py-5">
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h3 class="text-base font-semibold">Color focus</h3>
               </div>
               <p
-                class="rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1.5 text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)]"
+                class="rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1.5 text-base font-semibold text-[var(--md-sys-color-on-secondary-container)]"
                 aria-live="polite"
               >
                 {{ colorSummary }}
@@ -215,7 +215,7 @@ useModalFocus(dialogRef, close, {
               </button>
               <button
                 type="button"
-                class="m3-button m3-button--text min-h-11 px-3"
+                class="m3-button m3-button--text min-h-11 px-3 !text-[var(--md-sys-color-on-surface)]"
                 @click="clearColors"
               >
                 <XMarkIcon class="h-4 w-4" aria-hidden="true" />
@@ -224,7 +224,7 @@ useModalFocus(dialogRef, close, {
             </div>
           </section>
 
-          <section class="m3-card p-4 sm:p-5">
+          <section class="border-t border-[var(--md-sys-color-outline-variant)] py-4 sm:py-5">
             <h3 class="text-base font-semibold">Comparison</h3>
             <div class="m3-segmented mt-4" role="group" aria-label="Color comparison">
               <button
@@ -246,7 +246,7 @@ useModalFocus(dialogRef, close, {
                 </span>
               </button>
             </div>
-            <p class="mt-3 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+            <p class="mt-3 text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]">
               {{ store.colorComparisonDescription }}
             </p>
           </section>
@@ -274,7 +274,7 @@ useModalFocus(dialogRef, close, {
           <p
             v-if="store.colorFilterProblem"
             role="alert"
-            class="mt-4 rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-error-container)] px-3 py-2 text-sm text-[var(--md-sys-color-on-error-container)]"
+            class="mt-4 rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-error-container)] px-3 py-2 text-base text-[var(--md-sys-color-on-error-container)]"
           >
             {{ store.colorFilterProblem }}
           </p>
@@ -316,7 +316,7 @@ useModalFocus(dialogRef, close, {
                       mode === 'spark'
                     "
                   />
-                  <span class="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                  <span class="text-sm text-[var(--md-sys-color-on-surface-variant)]">
                     decks
                   </span>
                 </span>
@@ -332,7 +332,7 @@ useModalFocus(dialogRef, close, {
               </label>
               <p
                 v-if="!AUTOMATED_EDHREC_METADATA_ENABLED"
-                class="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]"
+                class="text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
               >
                 Direct EDHREC deck-count requests are disabled. Ranked sampling
                 uses Scryfall's EDHREC ordering and does not contact EDHREC.
@@ -340,7 +340,7 @@ useModalFocus(dialogRef, close, {
             </div>
           </section>
 
-          <section class="m3-card p-4 sm:p-5">
+          <section class="border-t border-[var(--md-sys-color-outline-variant)] py-4 sm:py-5">
             <h3 class="text-base font-semibold">Choice mode</h3>
             <label class="mt-4 flex min-h-12 items-center justify-between gap-4">
               <span class="text-sm">{{ store.choiceLabel }}</span>
@@ -353,13 +353,13 @@ useModalFocus(dialogRef, close, {
             </label>
             <p
               v-if="mode === 'spark'"
-              class="mt-2 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]"
+              class="mt-2 text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
             >
               Spark mode always draws three cards.
             </p>
           </section>
 
-          <section class="m3-card p-4 sm:p-5">
+          <section class="border-t border-[var(--md-sys-color-outline-variant)] py-4 sm:py-5">
             <h3 class="text-base font-semibold">Spark extras</h3>
             <label class="mt-4 flex min-h-12 items-center justify-between gap-4">
               <span class="text-sm">Exclude Game Changers</span>

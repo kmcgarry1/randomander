@@ -134,7 +134,7 @@ const goToDraw = async () => {
           <BookmarkIcon class="h-4 w-4" aria-hidden="true" />
           <span>{{ saved.length }} saved</span>
         </div>
-        <p class="mt-2 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+        <p class="mt-2 text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]">
           Saved holds up to {{ MAX_SAVED }} pulls. At capacity, you choose before
           the oldest pull is replaced.
         </p>
@@ -190,7 +190,7 @@ const goToDraw = async () => {
         No saved pulls yet.
       </h3>
       <p
-        class="mt-2 max-w-sm text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]"
+        class="mt-2 max-w-sm text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
       >
         Save a draw to find it here.
       </p>
@@ -220,7 +220,7 @@ const goToDraw = async () => {
             </h3>
             <time
               :datetime="record.createdAt"
-              class="mt-1 block text-xs text-[var(--md-sys-color-on-surface-variant)]"
+              class="mt-1 block text-sm text-[var(--md-sys-color-on-surface-variant)]"
             >
               {{ formatDate(record.createdAt) }}
             </time>
@@ -254,7 +254,7 @@ const goToDraw = async () => {
                 Option {{ index + 1 }}
               </p>
               <p
-                class="mt-1 line-clamp-2 text-sm font-medium leading-5 text-[var(--md-sys-color-on-surface)]"
+                class="mt-1 line-clamp-2 text-base font-medium leading-6 text-[var(--md-sys-color-on-surface)]"
               >
                 {{ getGroupLabel(group) }}
               </p>

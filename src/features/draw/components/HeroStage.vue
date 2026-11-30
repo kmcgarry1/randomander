@@ -177,7 +177,7 @@ const edhrecLinkText = computed(() => {
       </div>
     </div>
 
-    <div v-else class="mx-auto mt-4 max-w-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-8 sm:mt-6 sm:px-6 sm:py-12">
+    <div v-else class="mx-auto mt-4 max-w-3xl px-4 py-8 sm:mt-6 sm:px-6 sm:py-12">
       <span
         class="mx-auto grid h-20 w-16 place-items-center border-2 border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-primary)]"
         aria-hidden="true"
@@ -185,7 +185,7 @@ const edhrecLinkText = computed(() => {
         <SparklesIcon class="h-8 w-8" />
       </span>
       <h2 class="mt-5 text-2xl font-bold">{{ placeholderTitle }}</h2>
-      <p class="mx-auto mt-2 max-w-xl text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]">
+      <p class="mx-auto mt-2 max-w-xl text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]">
         Pick the kind of idea you want, then use Randomize to draw it.
       </p>
       <ul
@@ -201,7 +201,7 @@ const edhrecLinkText = computed(() => {
             {{ option.label }}
           </span>
           <span
-            class="mt-1 block break-words text-xs leading-5 text-[var(--md-sys-color-on-surface)]"
+            class="mt-1 block break-words text-sm leading-5 text-[var(--md-sys-color-on-surface)]"
           >
             {{ option.description }}
           </span>

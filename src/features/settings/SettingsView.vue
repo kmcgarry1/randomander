@@ -427,7 +427,7 @@ const closeSettings = () => {
           </label>
           <p
             id="price-provider-description"
-            class="text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)]"
+            class="text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
           >
             Scryfall estimate for the selected printing. Missing prices stay hidden.
           </p>
@@ -519,11 +519,11 @@ const closeSettings = () => {
           class="flex flex-col gap-3 border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
         >
           <div>
-            <p class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+            <p class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
               Clear cache
             </p>
             <p
-              class="mt-1 text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)]"
+              class="mt-1 text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
             >
               Remove cached responses and loaded metadata. Settings, History,
               and Saved pulls are not affected.
@@ -558,7 +558,7 @@ const closeSettings = () => {
             History
           </h3>
           <p
-            class="mt-1 text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)]"
+            class="mt-1 text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
           >
             {{ history.length }} pull{{ history.length === 1 ? "" : "s" }} stored on this device.
           </p>
@@ -585,7 +585,7 @@ const closeSettings = () => {
             Privacy and data
           </h3>
           <p
-            class="mt-1 max-w-2xl text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)]"
+            class="mt-1 max-w-2xl text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
           >
             Randomander has no account or application database. Settings, the
             {{ MAX_HISTORY }} most recent History pulls, up to {{ MAX_SAVED }}
@@ -594,13 +594,13 @@ const closeSettings = () => {
             oldest pull. Cached entries expire after {{ cacheSettings.ttlHours }}
             hours and are capped at {{ cacheSettings.maxEntries }} entries.
           </p>
-          <p class="mt-3 max-w-2xl text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+          <p class="mt-3 max-w-2xl text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]">
             New draws send card queries to Scryfall. Price and EDHREC links contact
             those services only after you select a link. Automated EDHREC metadata
             is disabled in this build. Analytics is disabled for 1.0 by release
             policy, as described in the privacy notice.
           </p>
-          <p class="mt-3 max-w-2xl break-words text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)] [overflow-wrap:anywhere]">
+          <p class="mt-3 max-w-2xl break-words text-base leading-6 text-[var(--md-sys-color-on-surface-variant)] [overflow-wrap:anywhere]">
             Card data, images, price snapshots, and allowlisted marketplace
             destinations are supplied through
             <a
@@ -615,7 +615,7 @@ const closeSettings = () => {
             not process purchases. EDHREC is an independent, user-selected
             outbound destination in this build.
           </p>
-          <p class="mt-3 max-w-2xl break-words text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)] [overflow-wrap:anywhere]">
+          <p class="mt-3 max-w-2xl break-words text-base leading-6 text-[var(--md-sys-color-on-surface-variant)] [overflow-wrap:anywhere]">
             Randomander is unofficial fan content permitted under Wizards of
             the Coast's
             <a

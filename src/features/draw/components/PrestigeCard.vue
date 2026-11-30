@@ -143,7 +143,7 @@ watch(
     <button
       v-if="showTurnControl"
       type="button"
-      class="m3-button m3-button--outlined mx-auto mt-2 flex min-h-11 max-w-full whitespace-normal break-words px-3 py-2 text-center text-xs [overflow-wrap:anywhere]"
+      class="m3-button m3-button--outlined mx-auto mt-2 flex min-h-11 max-w-full whitespace-normal break-words px-3 py-2 text-center text-sm [overflow-wrap:anywhere]"
       :aria-label="turnButtonLabel"
       :title="turnButtonLabel"
       @click="showNextFace"

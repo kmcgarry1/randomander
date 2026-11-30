@@ -143,3 +143,9 @@ Playwright keeps a screenshot, trace, and video for failed tests. Axe JSON resul
 are attached to the relevant test in the Playwright report. Locally generated
 `coverage/`, `playwright-report/`, and `test-results/` directories are ignored by
 Git.
+
+## Usability and legibility checks
+
+Run `npm run test:e2e -- e2e/usability.spec.ts e2e/legibility-evidence.spec.ts` for computed control typography, minimum 44px targets, focus visibility, axe scans, and responsive screenshots. Evidence is written to Playwright's test-results directory. Review light/dark images at 320, 390, 768, and 1440px and with an enlarged root font. Resizing a viewport is not a substitute for manually testing 200% browser zoom.
+
+Use at least 16px body/rules text, 14px essential labels/hints, and 12px supplementary metadata at the default root font. Verify actual composited text contrast (4.5:1) and active boundaries/focus (3:1), including opacity. Decorative borders are excluded. Keep standalone actions at least 44 by 44 CSS pixels and check that fixed mobile UI never prevents scrolling a focused control fully into view.

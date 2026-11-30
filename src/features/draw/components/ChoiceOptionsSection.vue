@@ -110,7 +110,7 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
               props.canRandomizeChoicePartner(choice.cards[0])
             "
             type="button"
-            class="m3-button m3-button--tonal min-h-10 max-w-full whitespace-normal px-3 py-2 text-center text-xs"
+            class="m3-button m3-button--tonal min-h-10 max-w-full whitespace-normal px-3 py-2 text-center text-sm"
             :disabled="isLoading"
             @click="props.onChoicePartner(choiceIndex)"
           >
@@ -155,7 +155,7 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
             <div
               v-for="card in choice.cards"
               :key="`${choice.id}-${card.id}-summary`"
-              class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]"
+              class="flex min-w-0 flex-wrap items-center gap-2 text-sm text-[var(--md-sys-color-on-surface-variant)]"
             >
               <ManaIdentity :colors="card.color_identity ?? []" compact />
               <span class="min-w-0 break-words [overflow-wrap:anywhere]">
@@ -178,7 +178,7 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
               :href="getSafeScryfallUrl(card) ?? undefined"
               target="_blank"
               rel="noreferrer"
-              class="m3-button m3-button--text min-h-9 min-w-0 max-w-full flex-wrap whitespace-normal px-2.5 py-1.5 text-center text-xs [overflow-wrap:anywhere]"
+              class="m3-button m3-button--text min-h-11 min-w-0 max-w-full flex-wrap whitespace-normal px-2.5 py-1.5 text-center text-sm [overflow-wrap:anywhere]"
             >
               <span class="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]">
                 {{ card.name }} Scryfall
@@ -187,7 +187,7 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
             </a>
             <span
               v-else
-              class="m3-button m3-button--text min-h-9 min-w-0 max-w-full flex-wrap whitespace-normal px-2.5 py-1.5 text-center text-xs opacity-70 [overflow-wrap:anywhere]"
+              class="m3-button m3-button--text min-h-11 min-w-0 max-w-full flex-wrap whitespace-normal px-2.5 py-1.5 text-center text-sm opacity-70 [overflow-wrap:anywhere]"
             >
               <span class="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]">
                 {{ card.name }} Scryfall unavailable
@@ -198,7 +198,7 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
               :href="getEdhrecUrl(card) ?? undefined"
               target="_blank"
               rel="noreferrer"
-              class="m3-button m3-button--text min-h-9 min-w-0 max-w-full flex-wrap whitespace-normal px-2.5 py-1.5 text-center text-xs [overflow-wrap:anywhere]"
+              class="m3-button m3-button--text min-h-11 min-w-0 max-w-full flex-wrap whitespace-normal px-2.5 py-1.5 text-center text-sm [overflow-wrap:anywhere]"
             >
               <span class="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]">
                 {{ card.name }} EDHREC
@@ -207,7 +207,7 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
             </a>
             <span
               v-else
-              class="m3-button m3-button--text min-h-9 min-w-0 max-w-full flex-wrap whitespace-normal px-2.5 py-1.5 text-center text-xs opacity-70 [overflow-wrap:anywhere]"
+              class="m3-button m3-button--text min-h-11 min-w-0 max-w-full flex-wrap whitespace-normal px-2.5 py-1.5 text-center text-sm opacity-70 [overflow-wrap:anywhere]"
             >
               <span class="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]">
                 {{ card.name }} EDHREC unavailable
@@ -219,7 +219,7 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
             :href="getChoicePairUrl(choice)"
             target="_blank"
             rel="noreferrer"
-            class="m3-button m3-button--text min-h-9 min-w-0 max-w-full flex-wrap whitespace-normal px-2.5 py-1.5 text-center text-xs [overflow-wrap:anywhere]"
+            class="m3-button m3-button--text min-h-11 min-w-0 max-w-full flex-wrap whitespace-normal px-2.5 py-1.5 text-center text-sm [overflow-wrap:anywhere]"
           >
             <span class="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]">
               EDHREC pair
