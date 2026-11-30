@@ -45,6 +45,7 @@ export type DrawWorkflowContext<Configuration> = Readonly<{
   callBudget: number
   callsUsed: number
   stopReason: DrawWorkflowStopReason | null
+  reportError: (error: unknown) => void
   consumeCalls: (count?: number) => void
   cancel: (reason: DrawWorkflowStopReason) => void
   finish: () => void
@@ -53,7 +54,8 @@ export type DrawWorkflowContext<Configuration> = Readonly<{
 export const createDrawWorkflowContext = <Configuration>(
   id: string,
   config: Configuration,
-  now = Date.now()
+  now = Date.now(),
+  onError?: (error: unknown, operationId: string) => void
 ): DrawWorkflowContext<Configuration> => {
   const controller = new AbortController()
   const deadlineAt = now + DRAW_WORKFLOW_DEADLINE_MS
@@ -82,6 +84,9 @@ export const createDrawWorkflowContext = <Configuration>(
     },
     get stopReason() {
       return stopReason
+    },
+    reportError(error) {
+      onError?.(error, id)
     },
     consumeCalls(count = 1) {
       if (stopReason === 'timeout' || Date.now() >= deadlineAt) {

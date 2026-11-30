@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPinia } from 'pinia'
 import App from '../App.vue'
 import type { ScryfallCard } from '../lib/scryfall'
+import { StorageError } from '../lib/appError'
 import { clearCache } from '../lib/cache'
+import { useRandomanderStore } from '../stores/randomander'
 import {
   PERSISTED_PARTITION_KEYS,
   decodePartitionEnvelope,
@@ -917,10 +919,81 @@ describe('Randomander', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /^randomize$/i }))
 
-    expect(
-      await screen.findByText('Scryfall upstream failure: Request failed (500).')
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Server Error' })).toBeInTheDocument()
     expect(screen.queryByText(/draw issue/i)).not.toBeInTheDocument()
+  })
+
+  it('shows stale-data, storage-conflict, and recovery-cleanup guidance', async () => {
+    const pinia = createPinia()
+    const store = useRandomanderStore(pinia)
+    renderApp(pinia)
+
+    store.showingCachedData = true
+    expect(
+      await screen.findByText(/showing cached data while fresh card data is unavailable/i)
+    ).toBeInTheDocument()
+
+    store.setError(
+      new StorageError('write-failed', 'Storage changed', {
+        metadata: { recoveryFailure: 'conflict' },
+        recoveryHints: ['retry'],
+      })
+    )
+    expect(
+      await screen.findByRole('heading', { name: 'Storage recovery stopped' })
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^retry$/i })).not.toBeInTheDocument()
+
+    vi.stubGlobal('localStorage', {
+      removeItem: () => {
+        throw new DOMException('Blocked', 'SecurityError')
+      },
+    })
+    store.clearError()
+    expect(await screen.findByText(/may reappear after reload/i)).toBeInTheDocument()
+  })
+
+  it('connects the retry action to the draw store and reports success', async () => {
+    let requestCount = 0
+    const fetchMock = vi.fn(() => {
+      requestCount += 1
+      return requestCount <= 3
+        ? Promise.resolve({ ok: false, status: 500 } as Response)
+        : Promise.resolve(mockResponse(createCard()))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderApp()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /^randomize$/i }))
+
+    const retryButton = await screen.findByRole('button', { name: /^retry$/i })
+    await user.click(retryButton)
+
+    expect(
+      await screen.findByText(/previous operation recovered successfully/i)
+    ).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
+
+  it('keeps the error visible when retrying from the banner fails', async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve({ ok: false, status: 500 } as Response)
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    renderApp()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: /^randomize$/i }))
+    await screen.findByRole('heading', { name: 'Server Error' })
+
+    await user.click(screen.getByRole('button', { name: /^retry$/i }))
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(6))
+    expect(screen.getByRole('heading', { name: 'Server Error' })).toBeInTheDocument()
+    expect(
+      screen.queryByText(/previous operation recovered successfully/i)
+    ).not.toBeInTheDocument()
   })
 
   it('keeps the draw controls focused on details and filters instead of save actions', async () => {
@@ -1185,7 +1258,7 @@ describe('Randomander', () => {
     await user.click(screen.getByRole('button', { name: /^randomize$/i }))
 
     expect(
-      await screen.findByText(/Scryfall is rate-limiting this connection/i)
+      await screen.findByRole('heading', { name: 'Server Error' })
     ).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })

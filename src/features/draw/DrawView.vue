@@ -39,6 +39,7 @@ import DrawBackdrop from "./components/DrawBackdrop.vue";
 import ErrorBanner from "./components/ErrorBanner.vue";
 import { useHeroSummary } from "./composables/useHeroSummary";
 import SavedCapacityDialog from "../saved/components/SavedCapacityDialog.vue";
+import type { RecoveryHint } from "../../lib/errorMessages";
 
 const REVEAL_TOTAL_MS = 2400;
 const REVEAL_PRELOAD_TIMEOUT_MS = 4000;
@@ -472,33 +473,29 @@ watch(revealEnabled, (enabled) => {
   if (!enabled && hasResults.value && !revealComplete.value) finishReveal();
 });
 
-const handleErrorRecoveryAction = async (hint: string) => {
+const handleErrorRecoveryAction = async (hint: RecoveryHint) => {
   isRecoveringFromError.value = true;
   recoverySuccessMessage.value = "";
 
   try {
+    let recovered = false;
+    let successMessage = "";
     switch (hint) {
       case "retry":
-        await store.retryLastOperation();
-        recoverySuccessMessage.value = "Retrying...";
+        recovered = await store.retryLastOperation();
+        successMessage = "The previous operation recovered successfully.";
         break;
       case "clear-cache":
-        await store.clearCacheAndRetry();
-        recoverySuccessMessage.value = "Cache cleared. Retrying...";
-        break;
       case "clear-cache-retry":
-        await store.clearCacheAndRetry();
-        recoverySuccessMessage.value = "Cache cleared. Retrying...";
+        recovered = await store.clearCacheAndRetry();
+        successMessage = "Cache cleared and the previous operation recovered.";
         break;
       case "reset-state":
-        await store.resetState();
-        recoverySuccessMessage.value = "State reset. Ready for new draw.";
-        break;
-      case "export-then-clear":
-        // Export functionality - would need separate implementation
-        recoverySuccessMessage.value = "Export feature coming soon.";
+        recovered = await store.resetState();
+        successMessage = "State reset. Ready for a new draw.";
         break;
     }
+    if (recovered) recoverySuccessMessage.value = successMessage;
   } finally {
     isRecoveringFromError.value = false;
   }
@@ -506,6 +503,7 @@ const handleErrorRecoveryAction = async (hint: string) => {
 
 const handleErrorDismiss = () => {
   store.clearError();
+  store.errorMessage = "";
   recoverySuccessMessage.value = "";
 };
 
@@ -721,7 +719,7 @@ const handleErrorDismiss = () => {
           />
 
           <div
-            v-if="errorMessage"
+            v-if="errorMessage && !lastError"
             class="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-[var(--md-sys-color-error-container)] px-4 py-3 text-sm text-[var(--md-sys-color-on-error-container)]"
             role="alert"
           >

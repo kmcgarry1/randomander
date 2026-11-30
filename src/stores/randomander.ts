@@ -37,7 +37,11 @@ import {
   RequestTimeoutError,
   type CacheOptions,
 } from '../services/http'
-import { type AppError } from '../lib/appError'
+import {
+  AppError,
+  StorageError,
+} from '../lib/appError'
+import { getGlobalErrorLogger } from '../lib/errorLogger'
 import {
   createDrawWorkflowContext,
   DRAW_WORKFLOW_DEADLINE_MS,
@@ -784,7 +788,21 @@ export const useRandomanderStore = defineStore('randomander', () => {
     }
     const workflow = createDrawWorkflowContext(
       createId(),
-      config
+      config,
+      Date.now(),
+      (error, operationId) => {
+        const classifiedError =
+          error instanceof AppError
+            ? error
+            : isScryfallRequestError(error) &&
+                error.cause instanceof AppError
+              ? error.cause
+              : null
+        if (classifiedError) {
+          classifiedError.setCorrelation(operationId)
+          setError(classifiedError)
+        }
+      }
     )
     workflowMetricStartedAt.set(workflow.id, metricNow())
     activeWorkflow = workflow
@@ -868,59 +886,96 @@ export const useRandomanderStore = defineStore('randomander', () => {
     if (activeWorkflow !== workflow) return
     workflowMetricErrors.set(workflow.id, error)
     const message = getWorkflowErrorMessage(error, workflow, fallback)
+    workflow.reportError(error)
     if (message !== null) errorMessage.value = message
   }
 
   const setError = (error: AppError) => {
     lastError.value = error
-    // Keep last 10 errors in history
     errorHistory.value.unshift(error)
     if (errorHistory.value.length > 10) {
       errorHistory.value.pop()
     }
-    // Persist error to localStorage
     try {
       localStorage.setItem('randomander:state:v3:error', JSON.stringify(error))
-    } catch (e) {
-      // Silently fail if localStorage is unavailable
+    } catch (cause) {
+      persistenceNotice.value =
+        'This error could not be saved for recovery after a page reload.'
+      getGlobalErrorLogger().logError(
+        new StorageError(
+          'write-failed',
+          'The error recovery state could not be saved.',
+          {
+            sourceId: 'randomander:state:v3:error',
+            operationId: error.operationId,
+            requestId: error.requestId,
+            originalError: cause,
+          }
+        ),
+        'error-recovery'
+      )
     }
   }
 
   const clearError = () => {
-    lastError.value = null
-    // Clear persisted error
     try {
       localStorage.removeItem('randomander:state:v3:error')
-    } catch (e) {
-      // Silently fail if localStorage is unavailable
+      lastError.value = null
+      return true
+    } catch (cause) {
+      persistenceNotice.value =
+        'The saved recovery error could not be cleared and may reappear after reload.'
+      const error = lastError.value
+      getGlobalErrorLogger().logError(
+        new StorageError(
+          'write-failed',
+          'The saved error recovery state could not be cleared.',
+          {
+            sourceId: 'randomander:state:v3:error',
+            operationId: error?.operationId,
+            requestId: error?.requestId,
+            originalError: cause,
+          }
+        ),
+        'error-recovery'
+      )
+      return false
     }
   }
 
   const retryLastOperation = async () => {
-    if (!lastError.value) return
-    clearError()
-    // Retry the last draw operation
-    await randomize()
+    if (!lastError.value) return false
+    const succeeded = await randomize()
+    return succeeded ? clearError() : false
   }
 
   const clearCacheAndRetry = async () => {
-    clearError()
-    // Clear the response cache for Scryfall data
-    await clearCache()
-    // Retry the last draw operation
-    await randomize()
+    if (!lastError.value) return false
+    const cleared = await clearCache()
+    if (!cleared.ok) {
+      setError(
+        new StorageError(
+          cleared.kind === 'quota' ? 'quota-exceeded' : 'write-failed',
+          'The response cache could not be cleared before retrying.',
+          { originalError: cleared.error }
+        )
+      )
+      return false
+    }
+    const succeeded = await randomize()
+    return succeeded ? clearError() : false
   }
 
   const resetState = async () => {
-    clearError()
-    // Clear error state and reset to initial conditions
+    if (!(await clearNetworkCache())) return false
+    if (!clearError()) return false
     errorMessage.value = ''
     showingCachedData.value = false
     cards.value = []
     choices.value = []
     sparkPalette.value = null
     resultProvenance.value = null
-    // Don't clear history/saved - those are user data
+    return true
   }
 
   const cancelActiveRequest = () => {
@@ -1487,7 +1542,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
 
   const randomize = async () => {
     const workflow = beginWorkflow()
-    if (!workflow) return
+    if (!workflow) return false
     const config = workflow.config
     const nextCards: ScryfallCard[] = []
     try {
@@ -1563,12 +1618,14 @@ export const useRandomanderStore = defineStore('randomander', () => {
         })
       }
       await nextTick()
+      return true
     } catch (error) {
       handleWorkflowError(
         error,
         workflow,
         'Unable to fetch a random card.'
       )
+      return false
     } finally {
       finishWorkflow(workflow)
     }

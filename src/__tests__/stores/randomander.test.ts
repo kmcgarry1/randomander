@@ -11,7 +11,8 @@ import {
   PERSISTED_PARTITION_KEYS,
   decodePartitionEnvelope,
 } from '../../stores/persistenceCoordinator'
-import { ValidationError } from '../../lib/appError'
+import { NetworkError, ValidationError } from '../../lib/appError'
+import * as scryfallService from '../../services/scryfall'
 
 const options: OptionsState = {
   colorCount: 'any',
@@ -629,10 +630,41 @@ describe('Randomander state transitions', () => {
       expect(localStorage.getItem('randomander:state:v3:error')).toBeNull()
     })
 
+    it('reports an error persistence failure without losing in-memory recovery state', () => {
+      const store = useRandomanderStore()
+      const error = new ValidationError('schema-mismatch', 'Test error')
+      vi.stubGlobal('localStorage', {
+        setItem: () => {
+          throw new DOMException('Blocked', 'SecurityError')
+        },
+      })
+
+      store.setError(error)
+
+      expect(store.lastError).toBe(error)
+      expect(store.errorHistory[0]).toBe(error)
+      expect(store.persistenceNotice).toMatch(/could not be saved/i)
+    })
+
+    it('preserves the error and reports when persisted recovery cannot be cleared', () => {
+      const store = useRandomanderStore()
+      const error = new ValidationError('schema-mismatch', 'Test error')
+      store.setError(error)
+      vi.stubGlobal('localStorage', {
+        removeItem: () => {
+          throw new DOMException('Blocked', 'SecurityError')
+        },
+      })
+
+      store.clearError()
+
+      expect(store.lastError).toBe(error)
+      expect(store.persistenceNotice).toMatch(/may reappear after reload/i)
+    })
+
     it('handles retryLastOperation when no error exists', async () => {
       const store = useRandomanderStore()
-      // Mock randomize to avoid actual network calls
-      vi.spyOn(store, 'randomize').mockResolvedValue(undefined)
+      vi.spyOn(store, 'randomize').mockResolvedValue(true)
 
       store.lastError = null
       await store.retryLastOperation()
@@ -650,10 +682,35 @@ describe('Randomander state transitions', () => {
       store.setError(error)
       expect(store.lastError).not.toBeNull()
 
-      vi.spyOn(store, 'randomize').mockResolvedValue(undefined)
+      vi.spyOn(scryfallService, 'fetchRandomCard').mockResolvedValue(
+        createCard('retry')
+      )
       await store.retryLastOperation()
 
       expect(store.lastError).toBeNull()
+    })
+
+    it('retains error state when retry does not succeed', async () => {
+      const store = useRandomanderStore()
+      const error = new ValidationError('schema-mismatch', 'Test validation error')
+      store.setError(error)
+      vi.spyOn(scryfallService, 'fetchRandomCard').mockRejectedValue(
+        new Error('Retry failed')
+      )
+
+      await store.retryLastOperation()
+
+      expect(store.lastError).toBe(error)
+    })
+
+    it('stores classified errors reported by the draw workflow', async () => {
+      const store = useRandomanderStore()
+      const error = new NetworkError('timeout', 'Request timed out')
+      vi.spyOn(scryfallService, 'fetchRandomCard').mockRejectedValue(error)
+
+      expect(await store.randomize()).toBe(false)
+      expect(store.lastError).toBe(error)
+      expect(error.operationId).toBeTruthy()
     })
   })
 })

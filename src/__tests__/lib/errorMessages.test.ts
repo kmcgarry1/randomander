@@ -142,15 +142,29 @@ describe('Error Messages', () => {
       expect(actions.some((a) => a.hint === 'retry')).toBe(true)
     })
 
-    it('returns all applicable actions', () => {
+    it('returns only applicable actions with implemented handlers', () => {
       const error = new StorageError('quota-exceeded', 'Quota', {
         recoveryHints: ['clear-cache', 'export-then-clear', 'reset-state'],
       })
       const actions = getApplicableRecoveryActions(error)
 
       expect(actions.some((a) => a.hint === 'clear-cache')).toBe(true)
-      expect(actions.some((a) => a.hint === 'export-then-clear')).toBe(true)
+      expect(actions.some((a) => a.hint === 'export-then-clear')).toBe(false)
       expect(actions.some((a) => a.hint === 'reset-state')).toBe(true)
+    })
+
+    it('does not offer retry when storage recovery detects a conflict', () => {
+      const error = new StorageError('write-failed', 'Storage changed', {
+        metadata: { recoveryFailure: 'conflict' },
+        recoveryHints: ['retry'],
+      })
+
+      expect(getErrorMessage(error)).toMatchObject({
+        title: 'Storage recovery stopped',
+        userHint: expect.stringContaining('current data'),
+        recoveryActions: [],
+      })
+      expect(getApplicableRecoveryActions(error)).toEqual([])
     })
 
     it('excludes actions not in error recovery hints', () => {

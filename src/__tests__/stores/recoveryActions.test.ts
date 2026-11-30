@@ -2,8 +2,25 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { useRandomanderStore } from '../../stores/randomander'
 import { NetworkError, ValidationError } from '../../lib/appError'
+import * as scryfallService from '../../services/scryfall'
+import type { ScryfallCard } from '../../lib/scryfall'
+import { CACHE_KEY } from '../../lib/cache'
 
 describe('Store Recovery Actions', () => {
+  const retryCard: ScryfallCard = {
+    id: 'retry-card',
+    name: 'Retry Card',
+    scryfall_uri: 'https://scryfall.com/card/test/retry-card',
+    type_line: 'Legendary Creature',
+    color_identity: [],
+  }
+
+  const createStoreWithSuccessfulDraw = () => {
+    const store = useRandomanderStore()
+    vi.spyOn(scryfallService, 'fetchRandomCard').mockResolvedValue(retryCard)
+    return store
+  }
+
   beforeEach(() => {
     setActivePinia(createPinia())
   })
@@ -13,8 +30,8 @@ describe('Store Recovery Actions', () => {
   })
 
   describe('retryLastOperation', () => {
-    it('clears error state before retrying', async () => {
-      const store = useRandomanderStore()
+    it('clears error state after a successful retry', async () => {
+      const store = createStoreWithSuccessfulDraw()
 
       // Set an error state
       const error = new NetworkError('timeout', 'Request timed out')
@@ -29,7 +46,7 @@ describe('Store Recovery Actions', () => {
     })
 
     it('does nothing if no error is set', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       // Ensure no error is set
       expect(store.lastError).toBeNull()
@@ -42,7 +59,7 @@ describe('Store Recovery Actions', () => {
     })
 
     it('recovers from network errors', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       const error = new NetworkError('connection-failed', 'Connection failed')
       store.setError(error)
@@ -51,11 +68,24 @@ describe('Store Recovery Actions', () => {
 
       expect(store.lastError).toBeNull()
     })
+
+    it('retains the error when retry fails', async () => {
+      const store = createStoreWithSuccessfulDraw()
+      const error = new NetworkError('timeout', 'Request timed out')
+      store.setError(error)
+      vi.spyOn(scryfallService, 'fetchRandomCard').mockRejectedValue(
+        new Error('Retry failed')
+      )
+
+      await store.retryLastOperation()
+
+      expect(store.lastError).toBe(error)
+    })
   })
 
   describe('clearCacheAndRetry', () => {
     it('clears error state and retries', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       // Set an error state
       const error = new NetworkError('http-error', 'Server error')
@@ -70,7 +100,7 @@ describe('Store Recovery Actions', () => {
     })
 
     it('recovers from validation errors', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       const error = new ValidationError('malformed-data', 'Bad response format')
       store.setError(error)
@@ -81,7 +111,7 @@ describe('Store Recovery Actions', () => {
     })
 
     it('works even if no error is set', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       // Ensure no error is set
       expect(store.lastError).toBeNull()
@@ -95,11 +125,12 @@ describe('Store Recovery Actions', () => {
 
   describe('resetState', () => {
     it('clears error state and resets UI', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       // Set error and some UI state
       const error = new NetworkError('timeout', 'Request timed out')
       store.setError(error)
+      localStorage.setItem(CACHE_KEY, 'cached response')
       store.cards = [
         {
           id: 'test',
@@ -113,10 +144,12 @@ describe('Store Recovery Actions', () => {
       expect(store.cards).toHaveLength(1)
 
       // Call resetState
-      await store.resetState()
+      const succeeded = await store.resetState()
 
       // Error should be cleared
+      expect(succeeded).toBe(true)
       expect(store.lastError).toBeNull()
+      expect(localStorage.getItem(CACHE_KEY)).toBeNull()
 
       // Cards should be cleared
       expect(store.cards).toHaveLength(0)
@@ -127,7 +160,7 @@ describe('Store Recovery Actions', () => {
     })
 
     it('clears all result state', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       const error = new NetworkError('http-error', 'Server error')
       store.setError(error)
@@ -175,7 +208,7 @@ describe('Store Recovery Actions', () => {
     })
 
     it('preserves user data (history is empty initially)', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       // Set error state
       const error = new NetworkError('timeout', 'Request timed out')
@@ -192,7 +225,7 @@ describe('Store Recovery Actions', () => {
     })
 
     it('clears error message when resetting', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       store.setError(new NetworkError('http-error', 'Error'))
       store.errorMessage = 'Display error message'
@@ -204,7 +237,7 @@ describe('Store Recovery Actions', () => {
     })
 
     it('works even if no error is set', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       // Clear any existing state
       store.cards = []
@@ -220,7 +253,7 @@ describe('Store Recovery Actions', () => {
 
   describe('Error state management', () => {
     it('all recovery actions clear lastError', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
       const error = new NetworkError('timeout', 'Timeout')
 
       // Test retryLastOperation
@@ -240,7 +273,7 @@ describe('Store Recovery Actions', () => {
     })
 
     it('error history is maintained across recovery', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       const error1 = new NetworkError('timeout', 'First timeout')
       store.setError(error1)
@@ -265,7 +298,7 @@ describe('Store Recovery Actions', () => {
 
   describe('Recovery action idempotency', () => {
     it('retryLastOperation is safe to call multiple times', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       store.setError(new NetworkError('timeout', 'Timeout'))
 
@@ -279,7 +312,7 @@ describe('Store Recovery Actions', () => {
     })
 
     it('clearCacheAndRetry is safe to call multiple times', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       store.setError(new NetworkError('http-error', 'Error'))
 
@@ -293,7 +326,7 @@ describe('Store Recovery Actions', () => {
     })
 
     it('resetState is safe to call multiple times', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       store.setError(new NetworkError('timeout', 'Timeout'))
       store.cards = [
@@ -322,7 +355,7 @@ describe('Store Recovery Actions', () => {
 
   describe('Multiple errors with recovery', () => {
     it('handles sequential errors and recoveries', async () => {
-      const store = useRandomanderStore()
+      const store = createStoreWithSuccessfulDraw()
 
       // First error
       const error1 = new NetworkError('timeout', 'Timeout')

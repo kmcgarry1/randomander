@@ -23,8 +23,8 @@
 
 ## 5. Error State Management in Pinia Store
 
-- [ ] 5.1 Update `lastError`, `errorHistory`, `setError()`, `clearError()`, and `retryLastOperation()` in `src/stores/randomander.ts` to retain recovery state on failure and explicitly report persistence and cleanup failures; verify state changes and failure paths in store tests
-- [ ] 5.2 Update error handling in drawing workflow (`src/stores/drawWorkflow.ts`) to call store's `setError()` on failures; verify workflow tests confirm errors are captured and stored
+- [x] 5.1 Update `lastError`, `errorHistory`, `setError()`, `clearError()`, and `retryLastOperation()` in `src/stores/randomander.ts` to retain recovery state on failure and explicitly report persistence and cleanup failures; verify state changes and failure paths in store tests
+- [x] 5.2 Update error handling in drawing workflow (`src/stores/drawWorkflow.ts`) to call store's `setError()` on failures; verify workflow tests confirm errors are captured and stored
 
 ## 6. Structured Logging
 
@@ -35,12 +35,12 @@
 ## 7. User-Facing Error Messages
 
 - [x] 7.1 Create `src/lib/errorMessages.ts` with mapping from error type/code to user-friendly message template; include recovery action descriptions; verify message coverage for network, validation, storage, and cache errors
-- [ ] 7.2 Add error display support to `src/features/draw/DrawView.vue` (or appropriate component): show the error and only applicable, working recovery actions; verify error display, stale-cache warning, storage conflict guidance, and persistence or cleanup failure warnings
+- [x] 7.2 Add error display support to `src/features/draw/DrawView.vue` (or appropriate component): show the error and only applicable, working recovery actions; verify error display, stale-cache warning, storage conflict guidance, and persistence or cleanup failure warnings
 
 ## 8. Recovery Actions UI Integration
 
-- [ ] 8.1 Implement recovery action handlers in store: `retryLastOperation()`, `clearCacheAndRetry()`, `resetState()` as Pinia actions; verify they perform the correct operation only when recovery preconditions hold, clear errors only on success or dismissal, and preserve recovery state on failure
-- [ ] 8.2 Connect error UI recovery buttons to store actions; verify clicking each button invokes the correct action and updates UI state (loading → success/error)
+- [x] 8.1 Implement recovery action handlers in store: `retryLastOperation()`, `clearCacheAndRetry()`, `resetState()` as Pinia actions; verify they perform the correct operation only when recovery preconditions hold, clear errors only on success or dismissal, and preserve recovery state on failure
+- [x] 8.2 Connect error UI recovery buttons to store actions; verify clicking each button invokes the correct action and updates UI state (loading → success/error)
 
 ## 9. Persistence and Cross-Session Recovery
 

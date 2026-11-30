@@ -6,6 +6,13 @@ import {
 
 export type { RecoveryHint }
 
+const SUPPORTED_RECOVERY_HINTS: ReadonlySet<RecoveryHint> = new Set([
+  'retry',
+  'clear-cache',
+  'clear-cache-retry',
+  'reset-state',
+])
+
 export interface ErrorMessageTemplate {
   title: string
   description: string
@@ -218,6 +225,24 @@ export function getErrorMessage(error: AppError | Error): ErrorMessageTemplate {
     }
   }
 
+  const recoveryFailure = error.metadata.recoveryFailure
+  if (
+    error.type === 'storage' &&
+    (recoveryFailure === 'conflict' ||
+      recoveryFailure === 'invalid-baseline' ||
+      recoveryFailure === 'unverifiable' ||
+      recoveryFailure === 'coordination-unavailable')
+  ) {
+    return {
+      title: 'Storage recovery stopped',
+      description:
+        'The saved data changed or could not be verified, so the previous operation was not retried.',
+      userHint:
+        'Your current data was left unchanged. Review it and start a new operation if needed.',
+      recoveryActions: [],
+    }
+  }
+
   const codeMessage = ERROR_MESSAGES[error.code]
   if (!codeMessage) {
     return {
@@ -247,7 +272,8 @@ export function getApplicableRecoveryActions(
   const applicableHints = new Set(error.recoveryHints)
 
   return message.recoveryActions.filter((action) =>
-    applicableHints.has(action.hint)
+    applicableHints.has(action.hint) &&
+    SUPPORTED_RECOVERY_HINTS.has(action.hint)
   )
 }
 
