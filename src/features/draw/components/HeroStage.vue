@@ -56,10 +56,7 @@ const placeholderTitle = computed(() => {
   return "Draw a commander";
 });
 
-const listClasses = computed(() => layoutVariant.value === "single"
-  ? "flex justify-center"
-  : "grid grid-cols-1 items-start justify-items-center gap-6 sm:grid-cols-2 xl:grid-cols-3");
-const cardFrameClass = () => "min-w-0 w-full max-w-xs";
+const listClasses = computed(() => layoutVariant.value === "single" ? "flex justify-center" : "grid grid-cols-1 items-start justify-items-center gap-6 sm:grid-cols-2 xl:grid-cols-3");
 
 const edhrecLinkText = computed(() => {
   if (props.heroCards.length === 2) return "EDHREC pair";
@@ -90,7 +87,7 @@ const edhrecLinkText = computed(() => {
         <article
           v-for="(card, index) in displayCards"
           :key="card.id"
-          :class="cardFrameClass()"
+          class="min-w-0 w-full max-w-xs"
           role="listitem"
         >
           <div v-if="revealComplete" class="space-y-3 text-left">
