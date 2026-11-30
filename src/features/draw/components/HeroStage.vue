@@ -73,13 +73,15 @@ const edhrecLinkText = computed(() => {
     <p class="m3-label">{{ eyebrow }}</p>
 
     <div v-if="displayCards.length" class="mt-4 sm:mt-6">
-      <div v-if="revealComplete" class="mb-6">          <h2
-            data-result-heading
-            tabindex="-1"
-            class="break-words text-[clamp(1.9rem,5vw,3rem)] leading-[1.04] tracking-normal [overflow-wrap:anywhere]"
-          >
-            {{ heroCardName }}
-          </h2></div>
+      <div v-if="revealComplete" class="mb-6">
+        <h2
+          data-result-heading
+          tabindex="-1"
+          class="break-words text-[clamp(1.9rem,5vw,3rem)] leading-[1.04] tracking-normal [overflow-wrap:anywhere]"
+        >
+          {{ heroCardName }}
+        </h2>
+      </div>
       <div
         :class="listClasses"
         role="list"
@@ -91,21 +93,25 @@ const edhrecLinkText = computed(() => {
           :class="cardFrameClass()"
           role="listitem"
         >
-          <PrestigeCard
-            :card="card"
-            :revealing="revealActive"
-            :concealed="!revealComplete"
-            :index="index"
-            :total="displayCards.length"
-            :total-duration-ms="revealDurationMs"
-          />
-          <div v-if="revealComplete" class="mt-4 space-y-3 text-left">
+          <div v-if="revealComplete" class="space-y-3 text-left">
             <h3 v-if="displayCards.length > 1" class="break-words text-lg font-semibold [overflow-wrap:anywhere]">{{ card.name }}</h3>
             <div class="flex flex-wrap items-center gap-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">
               <ManaIdentity :colors="card.color_identity ?? []" compact />
               <span class="break-words [overflow-wrap:anywhere]">{{ getTypeLine(card) }}</span>
               <CardPriceBadge :card="card" :provider="priceProvider" :show-link="showLinks" />
             </div>
+          </div>
+          <div class="mt-4">
+            <PrestigeCard
+              :card="card"
+              :revealing="revealActive"
+              :concealed="!revealComplete"
+              :index="index"
+              :total="displayCards.length"
+              :total-duration-ms="revealDurationMs"
+            />
+          </div>
+          <div v-if="revealComplete" class="mt-4">
             <CardTextDisclosure :key="card.id" :card="card" />
           </div>
         </article>
