@@ -5,7 +5,11 @@ import {
   type StorageResult,
 } from './storage'
 import { RuntimeDataError, isRecord } from './runtimeValidation'
-import { CacheError, StorageError } from './appError'
+import {
+  CacheError,
+  StorageError,
+  type ErrorCorrelation,
+} from './appError'
 import { getGlobalErrorLogger } from './errorLogger'
 import { withStorageLock } from './storageCoordination'
 
@@ -31,11 +35,19 @@ const emptyCache = (): CacheState => ({
   entries: {},
 })
 
-const coordinationFailure = (error: unknown): StorageResult => {
+const coordinationFailure = (
+  error: unknown,
+  correlation: ErrorCorrelation = {}
+): StorageResult => {
   const failure = new StorageError(
     'write-failed',
     'Cache changes could not be coordinated across tabs.',
-    { metadata: { kind: 'unavailable' }, originalError: error }
+    {
+      ...correlation,
+      sourceId: CACHE_KEY,
+      metadata: { kind: 'unavailable' },
+      originalError: error,
+    }
   )
   getGlobalErrorLogger().logError(failure, 'cache-service')
   return { ok: false, kind: 'unavailable', error }
@@ -170,29 +182,35 @@ const oldestKeys = () =>
       (cacheState.entries[b]?.updatedAt ?? 0)
   )
 
-const persistCacheUnlocked = (): StorageResult => {
-  let result = writeStorage(CACHE_KEY, cacheState)
+const persistCacheUnlocked = (
+  correlation: ErrorCorrelation = {}
+): StorageResult => {
+  let result = writeStorage(CACHE_KEY, cacheState, correlation)
   if (result.ok || result.kind !== 'quota') return result
 
   // Cache data is disposable. On quota pressure, progressively evict it rather
   // than allowing it to compete with History and Saved state.
   for (const key of oldestKeys()) {
     delete cacheState.entries[key]
-    result = writeStorage(CACHE_KEY, cacheState)
+    result = writeStorage(CACHE_KEY, cacheState, correlation)
     if (result.ok || result.kind !== 'quota') break
   }
   return result
 }
 
-const persistCache = async (): Promise<StorageResult> => {
-  const coordination = await withStorageLock(persistCacheUnlocked)
+const persistCache = async (
+  correlation: ErrorCorrelation = {}
+): Promise<StorageResult> => {
+  const coordination = await withStorageLock(() =>
+    persistCacheUnlocked(correlation)
+  )
   return coordination.ok
     ? coordination.value
-    : coordinationFailure(coordination.error)
+    : coordinationFailure(coordination.error, correlation)
 }
 
-const persistCacheAfterRead = () => {
-  void persistCache()
+const persistCacheAfterRead = (correlation: ErrorCorrelation = {}) => {
+  void persistCache(correlation)
 }
 
 const isExpired = (entry: CacheEntry) => entry.expiresAt <= Date.now()
@@ -200,23 +218,39 @@ const isExpired = (entry: CacheEntry) => entry.expiresAt <= Date.now()
 export const getCachedValue = <T>(
   key: string,
   decode?: (value: unknown) => T,
-  options?: { allowExpired?: boolean; preserveExpired?: boolean }
+  options?: {
+    allowExpired?: boolean
+    preserveExpired?: boolean
+    operationId?: string
+    requestId?: string
+  }
 ): T | null => {
   const entry = cacheState.entries[key]
   if (!entry) return null
   if (isExpired(entry) && !options?.allowExpired) {
     if (!options?.preserveExpired) {
       delete cacheState.entries[key]
-      persistCacheAfterRead()
+      persistCacheAfterRead(options)
     }
     return null
   }
   if (!decode) return entry.value as T
   try {
     return decode(entry.value)
-  } catch {
+  } catch (error) {
     delete cacheState.entries[key]
-    persistCacheAfterRead()
+    const cacheError = new CacheError(
+      'corrupted',
+      'A cached value failed validation and was discarded.',
+      {
+        sourceId: key,
+        operationId: options?.operationId,
+        requestId: options?.requestId,
+        originalError: error,
+      }
+    )
+    getGlobalErrorLogger().logError(cacheError, 'cache-service')
+    persistCacheAfterRead(options)
     return null
   }
 }
@@ -252,7 +286,8 @@ export const setCachedValue = (
   value: unknown,
   ttlMs: number,
   maxEntries: number,
-  maxBytes = DEFAULT_CACHE_MAX_BYTES
+  maxBytes = DEFAULT_CACHE_MAX_BYTES,
+  correlation: ErrorCorrelation = {}
 ): Promise<StorageResult> => {
   const safeTtlMs = Number.isFinite(ttlMs) ? Math.max(0, ttlMs) : 0
   cacheState.entries[key] = {
@@ -261,23 +296,29 @@ export const setCachedValue = (
     updatedAt: Date.now(),
   }
   pruneCache(maxEntries, maxBytes)
-  return persistCache()
+  return persistCache(correlation)
 }
 
-export const clearCache = (): Promise<StorageResult> => {
+export const clearCache = (
+  correlation: ErrorCorrelation = {}
+): Promise<StorageResult> => {
   cacheGeneration += 1
   cacheState = emptyCache()
-  return persistCache()
+  return persistCache(correlation)
 }
 
 // Clear-all uses removal rather than an empty envelope so both Randomander
 // storage keys can be absent after the action. Keep the in-memory cache intact
 // when deletion fails so the caller can safely retry.
-export const removeCache = async (): Promise<StorageResult> => {
-  const coordination = await withStorageLock(() => removeStorage(CACHE_KEY))
+export const removeCache = async (
+  correlation: ErrorCorrelation = {}
+): Promise<StorageResult> => {
+  const coordination = await withStorageLock(() =>
+    removeStorage(CACHE_KEY, correlation)
+  )
   const result = coordination.ok
     ? coordination.value
-    : coordinationFailure(coordination.error)
+    : coordinationFailure(coordination.error, correlation)
   if (result.ok) {
     cacheGeneration += 1
     cacheState = emptyCache()

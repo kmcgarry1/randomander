@@ -3,7 +3,7 @@ import {
   type StorageOutcome,
 } from './operationalMetrics'
 import { getGlobalErrorLogger } from './errorLogger'
-import { StorageError } from './appError'
+import { StorageError, type ErrorCorrelation } from './appError'
 
 export type StorageFailureKind =
   | 'unavailable'
@@ -71,11 +71,20 @@ const resolveStorage = (method: keyof Storage): StorageAccessResult => {
 
 export const readStorageResult = <T>(
   key: string,
-  fallback: T
+  fallback: T,
+  correlation: ErrorCorrelation = {}
 ): StorageReadResult<T> => {
+  const logger = getGlobalErrorLogger()
   const access = resolveStorage('getItem')
   if (!access.ok) {
     recordOutcome(access.kind)
+    logger.logError(
+      access.error instanceof Error
+        ? access.error
+        : new Error(String(access.error)),
+      'storage-service',
+      { key, kind: access.kind, ...correlation }
+    )
     return { ...access, value: fallback }
   }
   try {
@@ -86,6 +95,11 @@ export const readStorageResult = <T>(
   } catch (error) {
     const kind = failureKind(error, 'invalid-data')
     recordOutcome(kind)
+    logger.logError(
+      error instanceof Error ? error : new Error(String(error)),
+      'storage-service',
+      { key, kind, ...correlation }
+    )
     return {
       ok: false,
       kind,
@@ -98,7 +112,11 @@ export const readStorageResult = <T>(
 export const readStorage = <T>(key: string, fallback: T): T =>
   readStorageResult(key, fallback).value
 
-export const writeStorage = <T>(key: string, value: T): StorageResult => {
+export const writeStorage = <T>(
+  key: string,
+  value: T,
+  correlation: ErrorCorrelation = {}
+): StorageResult => {
   const access = resolveStorage('setItem')
   const logger = getGlobalErrorLogger()
 
@@ -106,7 +124,8 @@ export const writeStorage = <T>(key: string, value: T): StorageResult => {
     recordOutcome(access.kind)
     const error = new StorageError(
       access.kind === 'quota' ? 'quota-exceeded' : 'write-failed',
-      `Failed to write to storage: ${access.kind}`
+      `Failed to write to storage: ${access.kind}`,
+      { sourceId: key, ...correlation, originalError: access.error }
     )
     logger.logError(error, 'storage-service', { key, kind: access.kind })
     return access
@@ -119,7 +138,8 @@ export const writeStorage = <T>(key: string, value: T): StorageResult => {
       recordOutcome('serialization')
       const error = new StorageError(
         'write-failed',
-        'Value cannot be serialized for Web Storage.'
+        'Value cannot be serialized for Web Storage.',
+        { sourceId: key, ...correlation }
       )
       logger.logError(error, 'storage-service', { key })
       return {
@@ -133,7 +153,8 @@ export const writeStorage = <T>(key: string, value: T): StorageResult => {
     recordOutcome('serialization')
     const storageError = new StorageError(
       'write-failed',
-      'Serialization error'
+      'Serialization error',
+      { sourceId: key, ...correlation, originalError: error }
     )
     logger.logError(storageError, 'storage-service', { key })
     return { ok: false, kind: 'serialization', error }
@@ -148,17 +169,31 @@ export const writeStorage = <T>(key: string, value: T): StorageResult => {
     recordOutcome(kind)
     const storageError = new StorageError(
       kind === 'quota' ? 'quota-exceeded' : 'write-failed',
-      `Write failed: ${kind}`
+      `Write failed: ${kind}`,
+      { sourceId: key, ...correlation, originalError: error }
     )
     logger.logError(storageError, 'storage-service', { key, kind })
     return { ok: false, kind, error }
   }
 }
 
-export const removeStorage = (key: string): StorageResult => {
+export const removeStorage = (
+  key: string,
+  correlation: ErrorCorrelation = {}
+): StorageResult => {
+  const logger = getGlobalErrorLogger()
   const access = resolveStorage('removeItem')
   if (!access.ok) {
     recordOutcome(access.kind)
+    logger.logError(
+      new StorageError('write-failed', `Storage removal failed: ${access.kind}`, {
+        sourceId: key,
+        ...correlation,
+        originalError: access.error,
+      }),
+      'storage-service',
+      { key, kind: access.kind }
+    )
     return access
   }
   try {
@@ -168,6 +203,12 @@ export const removeStorage = (key: string): StorageResult => {
   } catch (error) {
     const kind = failureKind(error)
     recordOutcome(kind)
+    const storageError = new StorageError(
+      'write-failed',
+      `Storage removal failed: ${kind}`,
+      { sourceId: key, ...correlation, originalError: error }
+    )
+    logger.logError(storageError, 'storage-service', { key, kind })
     return { ok: false, kind, error }
   }
 }

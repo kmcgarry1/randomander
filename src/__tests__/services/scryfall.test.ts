@@ -81,6 +81,43 @@ describe('Scryfall request policy', () => {
     }
   )
 
+  it('correlates ranked search requests with one operation ID', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(createSearchResponse(1, 400))
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        json: async () => ({ total_cards: 'invalid', data: [] }),
+      } as Response)
+    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(Math, 'random').mockReturnValue(0.9)
+    const { fetchRankedRandomCard } = await import('../../services/scryfall')
+
+    const request = fetchRankedRandomCard(
+      'is:commander',
+      undefined,
+      undefined,
+      'ranked-operation'
+    )
+    const rejection = expect(request).rejects.toMatchObject({
+      operationId: 'ranked-operation',
+      requestId: expect.any(String),
+    })
+    await vi.runAllTimersAsync()
+    await rejection
+
+    const { getGlobalErrorLogger } = await import('../../lib/errorLogger')
+    const loggedError = getGlobalErrorLogger()
+      .getBuffer()
+      .find((entry) => entry.source === 'scryfall-service')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(loggedError).toMatchObject({
+      operationId: 'ranked-operation',
+      requestId: expect.any(String),
+    })
+  })
+
   it('paces independent random-card requests below the upstream limit', async () => {
     let requestNumber = 0
     const fetchMock = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) =>
@@ -328,11 +365,18 @@ describe('Scryfall request policy', () => {
     vi.stubGlobal('fetch', fetchMock)
     const { fetchRandomCard } = await import('../../services/scryfall')
 
-    const draw = fetchRandomCard('is:commander')
+    const draw = fetchRandomCard(
+      'is:commander',
+      undefined,
+      undefined,
+      'draw-operation'
+    )
     const rejection = expect(draw).rejects.toMatchObject({
       name: 'RuntimeDataError',
       type: 'validation',
       source: 'scryfall',
+      operationId: 'draw-operation',
+      requestId: expect.any(String),
     })
     await vi.advanceTimersByTimeAsync(0)
     await rejection

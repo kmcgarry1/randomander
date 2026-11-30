@@ -944,7 +944,8 @@ export const useRandomanderStore = defineStore('randomander', () => {
   const getEdhrecMeta = async (
     slug: string,
     signal: AbortSignal,
-    workflow?: ActiveDrawWorkflow
+    workflow?: ActiveDrawWorkflow,
+    operationId?: string
   ) => {
     if (!slug) {
       throw new RuntimeDataError(
@@ -963,7 +964,8 @@ export const useRandomanderStore = defineStore('randomander', () => {
       slug,
       signal,
       workflow?.config.cacheOptions ?? cacheOptions.value,
-      workflow?.consumeCalls
+      workflow?.consumeCalls,
+      workflow?.id ?? operationId
     )
     metaCache.set(slug, meta)
     return meta
@@ -1020,8 +1022,18 @@ export const useRandomanderStore = defineStore('randomander', () => {
 
     while (true) {
       const card = useRankedRandom
-        ? await fetchRankedRandomCard(constrainedQuery, workflow.signal, workflow.consumeCalls)
-        : await fetchRandomCard(constrainedQuery, workflow.signal, workflow.consumeCalls)
+        ? await fetchRankedRandomCard(
+            constrainedQuery,
+            workflow.signal,
+            workflow.consumeCalls,
+            workflow.id
+          )
+        : await fetchRandomCard(
+            constrainedQuery,
+            workflow.signal,
+            workflow.consumeCalls,
+            workflow.id
+          )
       if (
         !colorFilter.matchesCandidate(card, palette) ||
         !extraFilter(card)
@@ -1056,7 +1068,8 @@ export const useRandomanderStore = defineStore('randomander', () => {
         workflow.signal,
         config.cacheOptions,
         () => { usedStaleCache = true },
-        workflow.consumeCalls
+        workflow.consumeCalls,
+        workflow.id
       )
       if (!(await passesDeckLimit(partner, workflow))) {
         throw new CandidateMismatchError(
@@ -1698,6 +1711,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
 
     const requestId = tagRequestId.value + 1
     tagRequestId.value = requestId
+    const operationId = createId()
     const current = new AbortController()
     tagController.value?.abort()
     tagController.value = current
@@ -1716,7 +1730,12 @@ export const useRandomanderStore = defineStore('randomander', () => {
           let lastError: unknown = null
           for (const candidate of candidates) {
             try {
-              meta = await getEdhrecMeta(candidate, current.signal)
+              meta = await getEdhrecMeta(
+                candidate,
+                current.signal,
+                undefined,
+                operationId
+              )
               break
             } catch (error) {
               if (error instanceof Error && error.name === 'AbortError') {

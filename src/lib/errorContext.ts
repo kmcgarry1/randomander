@@ -7,7 +7,12 @@
 
 export interface ErrorContext {
   /**
-   * Unique identifier for correlating logs from the same request/operation.
+   * Identifier shared by all requests in one user operation.
+   */
+  operationId?: string
+
+  /**
+   * Unique identifier for one HTTP attempt.
    */
   requestId?: string
 
@@ -87,6 +92,7 @@ export interface Breadcrumb {
  *
  * @example
  * const ctx = createErrorContext({
+ *   operationId: 'draw-123',
  *   requestId: 'req-123',
  *   sourceId: 'https://api.example.com/card',
  *   metadata: { status: 500 },
@@ -96,6 +102,7 @@ export function createErrorContext(
   options: Partial<ErrorContext> = {}
 ): ErrorContext {
   return {
+    operationId: options.operationId,
     requestId: options.requestId,
     sourceId: options.sourceId,
     metadata: options.metadata ?? {},

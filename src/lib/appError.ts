@@ -5,7 +5,7 @@
  * - Type classification (network, validation, storage, cache)
  * - Structured metadata for debugging
  * - Recovery hints for automatic recovery strategies
- * - Request/trace IDs for correlation
+ * - Operation and request IDs for correlation
  */
 
 export type ErrorType = 'network' | 'validation' | 'storage' | 'cache'
@@ -32,9 +32,15 @@ export interface AppErrorOptions {
   metadata?: Record<string, unknown>
   recoveryHints?: RecoveryHint[]
   sourceId?: string
+  operationId?: string
   requestId?: string
   originalError?: unknown
 }
+
+export type ErrorCorrelation = Pick<
+  AppErrorOptions,
+  'operationId' | 'requestId'
+>
 
 /**
  * Base error class for all application errors.
@@ -55,7 +61,8 @@ export abstract class AppError extends Error {
   readonly recoveryHints: RecoveryHint[]
   readonly timestamp: number
   readonly sourceId?: string
-  readonly requestId?: string
+  operationId?: string
+  requestId?: string
   readonly originalError?: unknown
 
   constructor(
@@ -72,6 +79,7 @@ export abstract class AppError extends Error {
     this.recoveryHints = options.recoveryHints ?? ['retry']
     this.timestamp = Date.now()
     this.sourceId = options.sourceId
+    this.operationId = options.operationId
     this.requestId = options.requestId
     this.originalError = options.originalError
 
@@ -92,9 +100,18 @@ export abstract class AppError extends Error {
       recoveryHints: this.recoveryHints,
       timestamp: this.timestamp,
       sourceId: this.sourceId,
+      operationId: this.operationId,
       requestId: this.requestId,
       stack: this.stack,
     }
+  }
+
+  /**
+   * Attach missing correlation IDs after an error is classified by its caller.
+   */
+  setCorrelation(operationId?: string, requestId?: string): void {
+    if (!this.operationId) this.operationId = operationId
+    if (!this.requestId) this.requestId = requestId
   }
 }
 

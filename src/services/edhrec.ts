@@ -1,5 +1,6 @@
-import { fetchJson, type CacheOptions } from './http'
+import { createOperationId, fetchJson, type CacheOptions } from './http'
 import { getCachedValue, setCachedValue } from '../lib/cache'
+import { AppError } from '../lib/appError'
 import {
   getSafeEdhrecUrl,
   isValidEdhrecIdentifier,
@@ -301,7 +302,8 @@ export const fetchCommanderMeta = async (
   slug: string,
   signal?: AbortSignal,
   cache?: CacheOptions,
-  onAttempt?: () => void
+  onAttempt?: () => void,
+  operationId?: string
 ): Promise<EdhrecMeta> => {
   if (!isValidEdhrecIdentifier(slug)) {
     throw new RuntimeDataError(
@@ -311,14 +313,34 @@ export const fetchCommanderMeta = async (
     )
   }
   const url = `https://json.edhrec.com/pages/commanders/${slug}.json`
+  const operationCorrelation = operationId ?? createOperationId()
   const cacheKey = cache?.key ?? url
   if (cache?.enabled) {
-    const cached = getCachedValue(cacheKey, decodeEdhrecMeta)
+    const cached = getCachedValue(cacheKey, decodeEdhrecMeta, {
+      operationId: operationCorrelation,
+    })
     if (cached !== null) return cached
   }
 
   // Normalize the large upstream document before it reaches persistent cache.
-  const data = decodeEdhrecResponse(await fetchJson<unknown>(url, { signal, onAttempt }))
+  let requestId: string | undefined
+  const raw = await fetchJson<unknown>(url, {
+    signal,
+    onAttempt,
+    operationId: operationCorrelation,
+    onRequestId: (id) => {
+      requestId = id
+    },
+  })
+  let data: EdhrecResponse
+  try {
+    data = decodeEdhrecResponse(raw)
+  } catch (error) {
+    if (error instanceof AppError) {
+      error.setCorrelation(operationCorrelation, requestId)
+    }
+    throw error
+  }
   const modernDeckCount = data.container?.json_dict?.card?.num_decks
   const deckCount =
     typeof modernDeckCount === 'number'
@@ -333,7 +355,14 @@ export const fetchCommanderMeta = async (
     tags: extractTags(data),
   }
   if (cache?.enabled) {
-    await setCachedValue(cacheKey, meta, cache.ttlMs, cache.maxEntries)
+    await setCachedValue(
+      cacheKey,
+      meta,
+      cache.ttlMs,
+      cache.maxEntries,
+      undefined,
+      { operationId: operationCorrelation, requestId }
+    )
   }
   return meta
 }

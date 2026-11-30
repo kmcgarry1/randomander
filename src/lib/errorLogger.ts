@@ -13,6 +13,7 @@ function generateUUID(): string {
 
 export interface LogEntry {
   timestamp: string;
+  operationId?: string;
   requestId: string;
   errorType: string;
   code: string;
@@ -106,6 +107,11 @@ export class ErrorLogger {
 
     const entry: LogEntry = {
       timestamp,
+      operationId:
+        (error instanceof AppError ? error.operationId : undefined) ??
+        (typeof metadata?.operationId === 'string'
+          ? metadata.operationId
+          : undefined),
       requestId,
       errorType,
       code,
@@ -169,6 +175,7 @@ export class ErrorLogger {
   exportLogsAsCsv(): string {
     const headers = [
       'timestamp',
+      'operationId',
       'requestId',
       'errorType',
       'code',
@@ -177,6 +184,7 @@ export class ErrorLogger {
     ];
     const rows = this.buffer.map((entry) => [
       entry.timestamp,
+      entry.operationId ?? '',
       entry.requestId,
       entry.errorType,
       entry.code,

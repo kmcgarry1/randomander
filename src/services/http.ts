@@ -1,5 +1,5 @@
 import { getCachedValue, setCachedValue } from '../lib/cache'
-import { NetworkError, ValidationError } from '../lib/appError'
+import { AppError, NetworkError, ValidationError } from '../lib/appError'
 import { getGlobalErrorLogger } from '../lib/errorLogger'
 
 export type CacheOptions = {
@@ -21,6 +21,8 @@ type FetchJsonOptions = {
   timeoutMs?: number
   scheduleAttempt?: HttpAttemptScheduler
   onAttempt?: () => void
+  onRequestId?: (requestId: string) => void
+  operationId?: string
 }
 
 export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000
@@ -104,7 +106,7 @@ async function retryAsync<T>(
       }
 
       const retryable = isRetryable(lastError)
-      if (lastError instanceof NetworkError) {
+      if (lastError instanceof AppError) {
         if (attempt === maxAttempts && retryable) {
           lastError.metadata.retryExhausted = true
           lastError.metadata.attempts = attempt
@@ -179,17 +181,20 @@ export class RequestTimeoutError extends Error {
 function toNetworkError(
   error: HttpError | RequestTimeoutError,
   url: string,
-  requestId: string
+  requestId: string,
+  operationId: string
 ): NetworkError {
   if (error instanceof RequestTimeoutError) {
     return new NetworkError('timeout', error.message, {
       sourceId: url,
+      operationId,
       requestId,
       metadata: { timeoutMs: error.timeoutMs },
     })
   } else {
     return new NetworkError('http-error', error.message, {
       sourceId: url,
+      operationId,
       requestId,
       metadata: { status: error.status, retryAfterMs: error.retryAfterMs },
     })
@@ -205,8 +210,12 @@ export const fetchJson = async <T>(
     timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS,
     scheduleAttempt,
     onAttempt,
+    onRequestId,
+    operationId: suppliedOperationId,
   }: FetchJsonOptions = {}
 ): Promise<T> => {
+  const operationId = suppliedOperationId ?? createOperationId()
+  let lastRequestId: string | undefined
   if (cache?.enabled) {
     const cached = getCachedValue<T>(cache.key ?? url)
     if (cached !== null) return cached
@@ -218,6 +227,8 @@ export const fetchJson = async <T>(
     }
     onAttempt?.()
     const requestId = generateRequestId()
+    lastRequestId = requestId
+    onRequestId?.(requestId)
     const requestController = new AbortController()
     let didTimeout = false
     const onCallerAbort = () => requestController.abort()
@@ -232,7 +243,12 @@ export const fetchJson = async <T>(
       const rejectForAbort = () => {
         try {
           const error = didTimeout
-            ? toNetworkError(new RequestTimeoutError(safeTimeoutMs), url, requestId)
+            ? toNetworkError(
+                new RequestTimeoutError(safeTimeoutMs),
+                url,
+                requestId,
+                operationId
+              )
             : new DOMException('The request was cancelled.', 'AbortError')
           reject(error)
         } catch (err) {
@@ -273,12 +289,13 @@ export const fetchJson = async <T>(
         return (await response.json()) as T
       } catch (err) {
         if (err instanceof HttpError || err instanceof RequestTimeoutError) {
-          throw toNetworkError(err, url, requestId)
+          throw toNetworkError(err, url, requestId, operationId)
         }
         if (err instanceof Error && err.name === 'AbortError') throw err
         if (err instanceof SyntaxError) {
           throw new ValidationError('malformed-data', 'The response is not valid JSON.', {
             sourceId: url,
+            operationId,
             requestId,
             originalError: err,
           })
@@ -286,6 +303,7 @@ export const fetchJson = async <T>(
         // Network error (e.g., fetch failed due to no connection)
         throw new NetworkError('connection-failed', String(err), {
           sourceId: url,
+          operationId,
           requestId,
           metadata: { originalError: err },
         })
@@ -301,7 +319,14 @@ export const fetchJson = async <T>(
     }
 
     if (cache?.enabled) {
-      await setCachedValue(cache.key ?? url, data, cache.ttlMs, cache.maxEntries)
+      await setCachedValue(
+        cache.key ?? url,
+        data,
+        cache.ttlMs,
+        cache.maxEntries,
+        undefined,
+        { operationId, requestId: lastRequestId }
+      )
     }
 
     return data
@@ -326,4 +351,8 @@ let requestSequence = 0
 function generateRequestId(): string {
   requestSequence += 1
   return `${Date.now()}-${requestSequence.toString(36)}${Math.random().toString(36).slice(2, 11)}`
+}
+
+export function createOperationId(): string {
+  return `operation-${generateRequestId()}`
 }

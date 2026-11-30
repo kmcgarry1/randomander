@@ -29,8 +29,8 @@
 ## 6. Structured Logging
 
 - [x] 6.1 Create `src/lib/errorLogger.ts` with `ErrorLogger` class that emits structured logs to console (JSON format) and in-memory buffer (max 50 entries); include timestamp, error type, source, metadata, breadcrumbs; verify tests confirm logging, buffer management, and export functionality
-- [ ] 6.2 Generate one operation ID per user operation and a distinct request ID per HTTP attempt; propagate IDs across retries and multiple requests, and test correlation
-- [ ] 6.3 Integrate `ErrorLogger` into HTTP service, cache, and storage to emit logs on errors with the applicable operation and attempt IDs; verify logs and context correlate correctly
+- [x] 6.2 Generate one operation ID per user operation and a distinct request ID per HTTP attempt; propagate IDs across retries and multiple requests, and test correlation
+- [x] 6.3 Integrate `ErrorLogger` into HTTP service, cache, and storage to emit logs on errors with the applicable operation and attempt IDs; verify logs and context correlate correctly
 
 ## 7. User-Facing Error Messages
 

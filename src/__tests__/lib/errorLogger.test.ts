@@ -51,11 +51,15 @@ describe('ErrorLogger', () => {
     it('uses the request ID attached to an error instead of the shared ID', () => {
       logger.setRequestId('shared-request');
       logger.logError(
-        new NetworkError('timeout', 'Failed', { requestId: 'attempt-request' }),
+        new NetworkError('timeout', 'Failed', {
+          operationId: 'draw-operation',
+          requestId: 'attempt-request',
+        }),
         'http-service'
       );
 
       expect(logger.getBuffer()[0].requestId).toBe('attempt-request');
+      expect(logger.getBuffer()[0].operationId).toBe('draw-operation');
     });
 
     it('should set and use custom request ID', () => {

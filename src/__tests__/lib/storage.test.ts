@@ -9,6 +9,7 @@ import {
   getOperationalMetricSnapshot,
   resetOperationalMetrics,
 } from '../../lib/operationalMetrics'
+import { getGlobalErrorLogger, resetGlobalErrorLogger } from '../../lib/errorLogger'
 
 const originalStorageDescriptor = Object.getOwnPropertyDescriptor(
   globalThis,
@@ -30,10 +31,37 @@ beforeEach(() => {
 afterEach(() => {
   restoreLocalStorage()
   resetOperationalMetrics()
+  resetGlobalErrorLogger()
   vi.restoreAllMocks()
 })
 
 describe('Web Storage outcomes', () => {
+  it('logs write failures with operation and request IDs', () => {
+    resetGlobalErrorLogger()
+    const logger = getGlobalErrorLogger({ enableConsoleLogging: false })
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        setItem: () => {
+          throw new DOMException('Full', 'QuotaExceededError')
+        },
+      },
+    })
+
+    writeStorage(
+      'test:key',
+      { value: true },
+      { operationId: 'save-operation', requestId: 'save-attempt' }
+    )
+
+    expect(logger.getBuffer()[0]).toMatchObject({
+      source: 'storage-service',
+      operationId: 'save-operation',
+      requestId: 'save-attempt',
+      code: 'quota-exceeded',
+    })
+  })
+
   it('returns typed success outcomes for normal access', () => {
     localStorage.clear()
 

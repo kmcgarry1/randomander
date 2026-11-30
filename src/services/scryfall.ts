@@ -1,6 +1,6 @@
 import { decodeScryfallCard, type ScryfallCard } from '../lib/scryfall'
 import { getCachedValue, getCacheGeneration, setCachedValue } from '../lib/cache'
-import { fetchJson, type CacheOptions } from './http'
+import { createOperationId, fetchJson, type CacheOptions } from './http'
 import { NetworkError, ValidationError } from '../lib/appError'
 import { getGlobalErrorLogger } from '../lib/errorLogger'
 import {
@@ -208,16 +208,26 @@ const fetchScryfallJson = async <T>(
     cache?: CacheOptions
     onStaleCache?: () => void
     onAttempt?: () => void
+    operationId?: string
+    onRequestId?: (requestId: string) => void
   } = {}
 ) => {
   throwIfAborted(options.signal)
+  const operationId = options.operationId ?? createOperationId()
   const cacheKey = options.cache?.key ?? url
   const cacheGeneration = getCacheGeneration()
   let staleCached: T | null = null
+  let requestId: string | undefined
   if (options.cache?.enabled) {
-    const cached = getCachedValue(cacheKey, decode, { preserveExpired: true })
+    const cached = getCachedValue(cacheKey, decode, {
+      preserveExpired: true,
+      operationId,
+    })
     if (cached !== null) return cached
-    staleCached = getCachedValue(cacheKey, decode, { allowExpired: true })
+    staleCached = getCachedValue(cacheKey, decode, {
+      allowExpired: true,
+      operationId,
+    })
   }
 
   try {
@@ -226,6 +236,11 @@ const fetchScryfallJson = async <T>(
       headers: { Accept: SCRYFALL_ACCEPT },
       scheduleAttempt: scheduleScryfallAttempt,
       onAttempt: options.onAttempt,
+      operationId,
+      onRequestId: (id) => {
+        requestId = id
+        options.onRequestId?.(id)
+      },
     })
     const decoded = decode(raw)
     if (options.cache?.enabled) {
@@ -233,7 +248,9 @@ const fetchScryfallJson = async <T>(
         cacheKey,
         decoded,
         options.cache.ttlMs,
-        options.cache.maxEntries
+        options.cache.maxEntries,
+        undefined,
+        { operationId, requestId }
       )
     }
     return decoded
@@ -244,6 +261,7 @@ const fetchScryfallJson = async <T>(
     ) throw error
 
     if (error instanceof ValidationError) {
+      error.setCorrelation(operationId, requestId)
       getGlobalErrorLogger().logError(error, 'scryfall-service', { url })
       const cache = options.cache
       if (
@@ -253,13 +271,26 @@ const fetchScryfallJson = async <T>(
       ) {
         options.onStaleCache?.()
         void (async () => {
+          const refreshOperationId = createOperationId()
+          let refreshRequestId: string | undefined
           const raw = await fetchJson<unknown>(url, {
             headers: { Accept: SCRYFALL_ACCEPT },
             scheduleAttempt: scheduleScryfallAttempt,
+            operationId: refreshOperationId,
+            onRequestId: (id) => {
+              refreshRequestId = id
+            },
           })
           const refreshed = decode(raw)
           if (getCacheGeneration() === cacheGeneration) {
-            await setCachedValue(cacheKey, refreshed, cache.ttlMs, cache.maxEntries)
+            await setCachedValue(
+              cacheKey,
+              refreshed,
+              cache.ttlMs,
+              cache.maxEntries,
+              undefined,
+              { operationId: refreshOperationId, requestId: refreshRequestId }
+            )
           }
         })().catch((refreshError: unknown) => {
           const loggedError = refreshError instanceof Error
@@ -293,10 +324,11 @@ const fetchScryfallJson = async <T>(
 export const fetchRandomCard = async (
   query: string,
   signal?: AbortSignal,
-  onAttempt?: () => void
+  onAttempt?: () => void,
+  operationId?: string
 ): Promise<ScryfallCard> => {
   const url = `https://api.scryfall.com/cards/random?q=${encodeURIComponent(query)}`
-  return fetchScryfallJson(url, decodeCardResponse, { signal, onAttempt })
+  return fetchScryfallJson(url, decodeCardResponse, { signal, onAttempt, operationId })
 }
 
 export const fetchCardByExactName = async (
@@ -304,25 +336,35 @@ export const fetchCardByExactName = async (
   signal?: AbortSignal,
   cache?: CacheOptions,
   onStaleCache?: () => void,
-  onAttempt?: () => void
+  onAttempt?: () => void,
+  operationId?: string
 ): Promise<ScryfallCard> => {
   const url = `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(name)}`
-  return fetchScryfallJson(url, decodeCardResponse, { signal, cache, onStaleCache, onAttempt })
+  return fetchScryfallJson(url, decodeCardResponse, {
+    signal,
+    cache,
+    onStaleCache,
+    onAttempt,
+    operationId,
+  })
 }
 
 const fetchSearchPage = async (
   url: string,
   signal?: AbortSignal,
-  onAttempt?: () => void
-): Promise<SearchPage> => fetchScryfallJson(url, decodeSearchPage, { signal, onAttempt })
+  onAttempt?: () => void,
+  operationId?: string
+): Promise<SearchPage> =>
+  fetchScryfallJson(url, decodeSearchPage, { signal, onAttempt, operationId })
 
 export const fetchRankedRandomCard = async (
   query: string,
   signal?: AbortSignal,
-  onAttempt?: () => void
+  onAttempt?: () => void,
+  operationId?: string
 ): Promise<ScryfallCard> => {
   const baseUrl = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(query)}&order=edhrec&dir=asc`
-  const firstData = await fetchSearchPage(baseUrl, signal, onAttempt)
+  const firstData = await fetchSearchPage(baseUrl, signal, onAttempt, operationId)
   const totalCards = firstData.total_cards ?? firstData.data.length
   if (!totalCards || totalCards <= 0) {
     throw new Error('No cards available for this filter.')
@@ -337,7 +379,7 @@ export const fetchRankedRandomCard = async (
   const pageData =
     randomPage === 1
       ? firstData
-      : await fetchSearchPage(`${baseUrl}&page=${randomPage}`, signal, onAttempt)
+      : await fetchSearchPage(`${baseUrl}&page=${randomPage}`, signal, onAttempt, operationId)
 
   const card = pageData.data[pageIndex]
   if (!card) {

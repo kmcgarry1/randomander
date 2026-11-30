@@ -106,6 +106,29 @@ describe('response cache budget', () => {
     ).toBeNull()
     expect(getCachedValue('wrong-shape')).toBeNull()
   })
+
+  it('logs discarded cache entries with operation and request IDs', async () => {
+    const { getCachedValue, setCachedValue } = await import('../../lib/cache')
+    const { getGlobalErrorLogger } = await import('../../lib/errorLogger')
+    const logger = getGlobalErrorLogger({ enableConsoleLogging: false })
+    await setCachedValue('wrong-shape', { unexpected: true }, 60_000, 10)
+
+    expect(
+      getCachedValue(
+        'wrong-shape',
+        () => {
+          throw new TypeError('invalid fixture')
+        },
+        { operationId: 'draw-operation', requestId: 'draw-attempt' }
+      )
+    ).toBeNull()
+    expect(logger.getBuffer()[0]).toMatchObject({
+      source: 'cache-service',
+      operationId: 'draw-operation',
+      requestId: 'draw-attempt',
+      code: 'corrupted',
+    })
+  })
 })
 
 describe('cache - boundary conditions', () => {

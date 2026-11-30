@@ -113,13 +113,19 @@ describe('HTTP error handling', () => {
           .mockResolvedValue(response(async () => ({ ok: true })))
       )
 
-      const result = fetchJson('https://example.test/retry')
+      const result = fetchJson('https://example.test/retry', {
+        operationId: 'draw-operation',
+      })
       await vi.advanceTimersByTimeAsync(300)
       await expect(result).resolves.toEqual({ ok: true })
 
       const attempts = logger.getBuffer().filter((entry) => entry.source === 'http-service')
       expect(attempts).toHaveLength(2)
       expect(attempts[0].requestId).not.toBe(attempts[1].requestId)
+      expect(attempts.map((entry) => entry.operationId)).toEqual([
+        'draw-operation',
+        'draw-operation',
+      ])
       expect(attempts.map((entry) => entry.metadata?.attempt)).toEqual([2, 1])
     })
   })
@@ -571,16 +577,25 @@ describe('HTTP retry logic', () => {
   })
 
   it('does not retry malformed JSON as a connection failure', async () => {
+    resetGlobalErrorLogger()
+    const logger = getGlobalErrorLogger({ enableConsoleLogging: false })
     const fetchMock = vi.fn(() =>
       Promise.resolve(response(() => Promise.reject(new SyntaxError('Invalid JSON'))))
     )
     vi.stubGlobal('fetch', fetchMock)
 
-    await expect(fetchJson('https://example.test/bad-json')).rejects.toMatchObject({
-      type: 'validation',
+    await expect(
+      fetchJson('https://example.test/bad-json', {
+        operationId: 'bad-json-operation',
+      })
+    ).rejects.toMatchObject({ type: 'validation', code: 'malformed-data' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(logger.getBuffer()[0]).toMatchObject({
+      source: 'http-service',
+      operationId: 'bad-json-operation',
+      requestId: expect.any(String),
       code: 'malformed-data',
     })
-    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('cancels a pending retry during backoff', async () => {

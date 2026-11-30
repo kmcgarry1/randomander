@@ -9,6 +9,7 @@ import {
 describe('ErrorContext - Structured error metadata', () => {
   it('creates context with all fields', () => {
     const ctx = createErrorContext({
+      operationId: 'operation-123',
       requestId: 'req-123',
       sourceId: 'https://api.example.com/card',
       metadata: { status: 500, url: 'https://api.example.com' },
@@ -16,6 +17,7 @@ describe('ErrorContext - Structured error metadata', () => {
     })
 
     expect(ctx.requestId).toBe('req-123')
+    expect(ctx.operationId).toBe('operation-123')
     expect(ctx.sourceId).toBe('https://api.example.com/card')
     expect(ctx.metadata.status).toBe(500)
     expect(ctx.operation).toBe('fetchCard')
