@@ -55,6 +55,7 @@ const {
   isChoiceMode,
   isLoading,
   lastError,
+  lastRecoveryOperation,
   options,
   performance,
   saved,
@@ -501,8 +502,8 @@ const handleErrorRecoveryAction = async (hint: RecoveryHint) => {
   }
 };
 
-const handleErrorDismiss = () => {
-  store.clearError();
+const handleErrorDismiss = async () => {
+  if (!(await store.clearError())) return;
   store.errorMessage = "";
   recoverySuccessMessage.value = "";
 };
@@ -519,6 +520,7 @@ const handleErrorDismiss = () => {
       :error="lastError"
       :is-recovering="isRecoveringFromError"
       :success-message="recoverySuccessMessage"
+      :can-replay-operation="lastRecoveryOperation !== null"
       @recovery-action="handleErrorRecoveryAction"
       @dismiss="handleErrorDismiss"
     />

@@ -355,8 +355,10 @@ export type PersistenceCoordinatorOptions = Readonly<{
 export type PersistenceCoordinator = Readonly<{
   schedule: (partitions?: readonly PersistedPartition[]) => void
   flush: () => Promise<PersistenceFlushResult>
+  flushWhileLocked: () => PersistenceFlushResult
   retry: () => Promise<PersistenceFlushResult>
   clear: () => Promise<PersistenceClearResult>
+  clearWhileLocked: () => PersistenceClearResult
   hasPendingWrites: () => boolean
   dispose: () => Promise<PersistenceFlushResult>
 }>
@@ -628,6 +630,14 @@ export const createPersistenceCoordinator = (
     flush,
     retry: flush,
     clear,
+    flushWhileLocked: () => {
+      clearTimer()
+      return flushUnlocked()
+    },
+    clearWhileLocked: () => {
+      clearTimer()
+      return clearUnlocked()
+    },
     hasPendingWrites: () => pending.size > 0,
     dispose: async () => {
       if (disposed) {

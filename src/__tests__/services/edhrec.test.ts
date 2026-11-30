@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchCommanderMeta } from '../../services/edhrec'
+import {
+  decodeEdhrecMeta,
+  decodeEdhrecResponse,
+  fetchCommanderMeta,
+} from '../../services/edhrec'
 import { clearCache, setCachedValue } from '../../lib/cache'
+import { RuntimeDataError } from '../../lib/runtimeValidation'
 
 const mockResponse = (payload: unknown) =>
   ({
@@ -19,6 +24,130 @@ beforeEach(async () => {
 })
 
 describe('EDHREC commander metadata', () => {
+  it('validates cache metadata and normalizes optional tag fields', () => {
+    expect(
+      decodeEdhrecMeta({
+        deckCount: null,
+        tags: [
+          {
+            label: '  Tokens  ',
+            href: 'https://edhrec.com/tags/tokens',
+            slug: '../../invalid',
+          },
+        ],
+      })
+    ).toEqual({
+      deckCount: null,
+      tags: [
+        {
+          label: 'Tokens',
+          href: 'https://edhrec.com/tags/tokens',
+          slug: undefined,
+          count: undefined,
+        },
+      ],
+    })
+
+    expect(() =>
+      decodeEdhrecMeta({
+        deckCount: 1.5,
+        tags: [],
+      })
+    ).toThrowError(RuntimeDataError)
+  })
+
+  it.each([
+    ['root', null, 'response'],
+    ['empty response', {}, 'response'],
+    ['container', { container: [] }, 'container'],
+    ['container JSON', { container: { json_dict: [] } }, 'container.json_dict'],
+    [
+      'card',
+      { container: { json_dict: { card: [] } } },
+      'container.json_dict.card',
+    ],
+    [
+      'modern deck count',
+      { container: { json_dict: { card: { num_decks: -1 } } } },
+      'container.json_dict.card.num_decks',
+    ],
+    ['panels', { panels: [] }, 'panels'],
+    ['taglinks', { panels: { taglinks: 'invalid' } }, 'panels.taglinks'],
+    ['links', { panels: { links: 'invalid' } }, 'panels.links'],
+    [
+      'tag count',
+      { panels: { taglinks: [{ count: -1 }] } },
+      'panels.taglinks[].count',
+    ],
+    [
+      'link items',
+      { panels: { links: [{ items: 'invalid' }] } },
+      'panels.links[].items',
+    ],
+    ['average deck count', { num_decks_avg: 1.5 }, 'num_decks_avg'],
+  ])('classifies invalid %s with field metadata', (_name, payload, fieldPath) => {
+    let error: unknown
+    try {
+      decodeEdhrecResponse(payload)
+    } catch (caught) {
+      error = caught
+    }
+
+    expect(error).toBeInstanceOf(RuntimeDataError)
+    expect(error).toMatchObject({
+      type: 'validation',
+      code: 'schema-mismatch',
+      source: 'edhrec',
+      metadata: {
+        source: 'edhrec',
+        fieldPath,
+      },
+    })
+    if (error instanceof RuntimeDataError) {
+      expect(error.metadata.schema).toBeTruthy()
+    }
+  })
+
+  it('filters malformed optional response entries while retaining valid counts', () => {
+    expect(
+      decodeEdhrecResponse({
+        num_decks: 12,
+        panels: {
+          taglinks: [
+            null,
+            { slug: 42, value: 7 },
+            { slug: 'tokens', value: ' Tokens ', count: 2 },
+          ],
+          links: [
+            null,
+            {
+              header: 7,
+              items: [
+                null,
+                { href: 3, value: 4 },
+                { href: '/tags/legacy', value: 'Legacy' },
+              ],
+            },
+          ],
+        },
+      })
+    ).toMatchObject({
+      num_decks: 12,
+      panels: {
+        taglinks: [
+          { slug: undefined, value: undefined },
+          { slug: 'tokens', value: ' Tokens ', count: 2 },
+        ],
+        links: [
+          {
+            header: undefined,
+            items: [{ href: undefined, value: undefined }, { href: '/tags/legacy', value: 'Legacy' }],
+          },
+        ],
+      },
+    })
+  })
+
   it('counts each metadata transport retry', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response('', { status: 503 }))
@@ -182,11 +311,26 @@ describe('EDHREC commander metadata', () => {
   })
 
   it.each([
-    ['non-object root', []],
-    ['empty object', {}],
-    ['wrong panel collection', { panels: { taglinks: 'not-an-array' } }],
-    ['fractional deck count', { num_decks: 1.5 }],
-  ])('returns a typed recoverable error for %s', async (_name, payload) => {
+    ['non-object root', [], 'response', 'expected an object'],
+    [
+      'empty object',
+      {},
+      'response',
+      'expected deck-count or panel data',
+    ],
+    [
+      'wrong panel collection',
+      { panels: { taglinks: 'not-an-array' } },
+      'panels.taglinks',
+      'expected an array',
+    ],
+    [
+      'fractional deck count',
+      { num_decks: 1.5 },
+      'num_decks',
+      'expected a non-negative finite number',
+    ],
+  ])('returns a typed recoverable error for %s', async (_name, payload, fieldPath, schema) => {
     const fetchMock = vi.fn().mockResolvedValue(mockResponse(payload))
     vi.stubGlobal('fetch', fetchMock)
 
@@ -195,6 +339,11 @@ describe('EDHREC commander metadata', () => {
       source: 'edhrec',
       type: 'validation',
       code: 'schema-mismatch',
+      metadata: {
+        source: 'edhrec',
+        fieldPath,
+        schema,
+      },
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })

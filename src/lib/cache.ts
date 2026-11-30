@@ -307,21 +307,36 @@ export const clearCache = (
   return persistCache(correlation)
 }
 
+export const clearCacheWhileLocked = (
+  correlation: ErrorCorrelation = {}
+): StorageResult => {
+  cacheGeneration += 1
+  cacheState = emptyCache()
+  return persistCacheUnlocked(correlation)
+}
+
 // Clear-all uses removal rather than an empty envelope so both Randomander
 // storage keys can be absent after the action. Keep the in-memory cache intact
 // when deletion fails so the caller can safely retry.
-export const removeCache = async (
+export const removeCacheWhileLocked = (
   correlation: ErrorCorrelation = {}
-): Promise<StorageResult> => {
-  const coordination = await withStorageLock(() =>
-    removeStorage(CACHE_KEY, correlation)
-  )
-  const result = coordination.ok
-    ? coordination.value
-    : coordinationFailure(coordination.error, correlation)
+): StorageResult => {
+  const result = removeStorage(CACHE_KEY, correlation)
   if (result.ok) {
     cacheGeneration += 1
     cacheState = emptyCache()
   }
+  return result
+}
+
+export const removeCache = async (
+  correlation: ErrorCorrelation = {}
+): Promise<StorageResult> => {
+  const coordination = await withStorageLock(() =>
+    removeCacheWhileLocked(correlation)
+  )
+  const result = coordination.ok
+    ? coordination.value
+    : coordinationFailure(coordination.error, correlation)
   return result
 }

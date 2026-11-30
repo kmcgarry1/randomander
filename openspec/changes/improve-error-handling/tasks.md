@@ -44,25 +44,25 @@
 
 ## 9. Persistence and Cross-Session Recovery
 
-- [ ] 9.1 Persist and restore the last error and a validated, serializable operation descriptor with inputs for draw, partner/choice, and storage operations, including affected-target baselines and known partial effects; test reload and replay of each operation and reject invalid descriptors without offering a broken retry
-- [ ] 9.2 Clear persisted recovery records from both backends after successful recovery or dismissal; verify reload cannot resurrect old records and cleanup failures are reported
-- [ ] 9.3 Use localStorage first and IndexedDB when localStorage fails; test fallback, reload, and explicit warning with in-memory recovery when both backends fail
-- [ ] 9.4 Guard storage recovery with target-baseline verification and coordination with app-tab writes; stop and report changed or unverifiable targets or unavailable coordination without overwriting current data. Test unchanged targets, cross-tab changes before and during replay, unavailable verification, and known partial effects.
+- [x] 9.1 Persist and restore the last error and a validated, serializable operation descriptor with inputs for draw, partner/choice, and storage operations, including affected-target baselines and known partial effects; test reload and replay of each operation and reject invalid descriptors without offering a broken retry
+- [x] 9.2 Clear persisted recovery records from both backends after successful recovery or dismissal; verify reload cannot resurrect old records and cleanup failures are reported
+- [x] 9.3 Use localStorage first and IndexedDB when localStorage fails; test fallback, reload, and explicit warning with in-memory recovery when both backends fail
+- [x] 9.4 Guard storage recovery with target-baseline verification and coordination with app-tab writes; stop and report changed or unverifiable targets or unavailable coordination without overwriting current data. Test unchanged targets, cross-tab changes before and during replay, unavailable verification, and known partial effects.
 
 ## 10. Test Coverage and Verification
 
-- [ ] 10.1 Add integration tests in `src/__tests__/stores/errorHandling.integration.test.ts` covering error → store state → UI → retry → success or failure, including recovery after reload, storage conflicts, and persistence fallback; verify tests pass and coverage meets thresholds (>85% statements, >80% branches)
-- [ ] 10.2 Update existing tests in `src/__tests__/services/` and `src/__tests__/lib/` to verify error types are thrown correctly and error metadata is complete; verify all existing tests still pass
+- [x] 10.1 Add integration tests in `src/__tests__/stores/errorHandling.integration.test.ts` covering error → store state → UI → retry → success or failure, including recovery after reload, storage conflicts, and persistence fallback; verify tests pass and coverage meets thresholds (>85% statements, >80% branches)
+- [x] 10.2 Update existing tests in `src/__tests__/services/` and `src/__tests__/lib/` to verify error types are thrown correctly and error metadata is complete; verify all existing tests still pass
 
 ## 11. Documentation
 
-- [ ] 11.1 Create `docs/error-handling.md` documenting error class hierarchy, recovery strategies, and logging; include examples of handling network, validation, storage, and cache errors; verify documentation is consistent with code and specs
+- [x] 11.1 Create `docs/error-handling.md` documenting error class hierarchy, recovery strategies, and logging; include examples of handling network, validation, storage, and cache errors; verify documentation is consistent with code and specs
 - [x] 11.2 Add JSDoc comments to all public error classes and functions in appError.ts, errorContext.ts, and errorLogger.ts; verify documentation renders correctly
 
 ## 12. Verification and Cleanup
 
-- [ ] 12.1 Run full test suite and verify all tests pass with coverage ≥85% statements, ≥80% branches, ≥88% functions; verify `npm run build` succeeds
-- [ ] 12.2 Manual smoke test: trigger network error (disable API), validation error (bad response), storage error (quota); verify error messages display, recovery buttons work, and errors persist across reload; verify app remains functional and shows cached data when applicable
+- [x] 12.1 Run full test suite and verify all tests pass with coverage ≥85% statements, ≥80% branches, ≥88% functions; verify `npm run build` succeeds
+- [x] 12.2 Manual smoke test: trigger network error (disable API), validation error (bad response), storage error (quota); verify error messages display, recovery buttons work, and errors persist across reload; verify app remains functional and shows cached data when applicable
 
 ## Workflow follow-up
 

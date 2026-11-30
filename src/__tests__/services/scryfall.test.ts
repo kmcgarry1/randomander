@@ -426,7 +426,17 @@ describe('Scryfall request policy', () => {
     } as Response)))
     const { fetchCardByExactName } = await import('../../services/scryfall')
     const pending = fetchCardByExactName('Card', undefined, cache)
-    const rejection = expect(pending).rejects.toMatchObject({ type: 'validation' })
+    const rejection = expect(pending).rejects.toMatchObject({
+      type: 'validation',
+      code: 'schema-mismatch',
+      source: 'scryfall',
+      requestId: expect.any(String),
+      metadata: {
+        source: 'scryfall',
+        fieldPath: 'card.name',
+        schema: 'expected a string',
+      },
+    })
     await vi.advanceTimersByTimeAsync(0)
     await rejection
   })

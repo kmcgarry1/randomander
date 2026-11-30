@@ -949,7 +949,7 @@ describe('Randomander', () => {
         throw new DOMException('Blocked', 'SecurityError')
       },
     })
-    store.clearError()
+    await store.clearError()
     expect(await screen.findByText(/may reappear after reload/i)).toBeInTheDocument()
   })
 

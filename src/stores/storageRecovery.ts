@@ -23,7 +23,9 @@ const recoveryKeys = new Set([
   ...Object.values(PERSISTED_PARTITION_KEYS),
 ])
 
-const isValidBaseline = (value: unknown): value is StorageRecoveryTarget[] => {
+export const isValidStorageRecoveryBaseline = (
+  value: unknown
+): value is StorageRecoveryTarget[] => {
   if (!Array.isArray(value) || value.length === 0 || value.length > recoveryKeys.size) {
     return false
   }
@@ -64,7 +66,7 @@ export const replayStorageRecovery = async <T>(
   operation: () => T | Promise<T>
 ): Promise<{ ok: true; value: T } | RecoveryFailure> => {
   if (
-    !isValidBaseline(baseline) ||
+    !isValidStorageRecoveryBaseline(baseline) ||
     affectedKeys.length !== baseline.length ||
     new Set(affectedKeys).size !== affectedKeys.length ||
     baseline.some((target) => !affectedKeys.includes(target.key))

@@ -20,7 +20,7 @@ export class RuntimeDataError extends ValidationError {
       metadata: {
         source,
         fieldPath: path,
-        schema: '', // Can be populated with expected schema info
+        schema: message,
       },
     })
     this.source = source

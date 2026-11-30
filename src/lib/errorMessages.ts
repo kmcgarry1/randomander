@@ -266,14 +266,17 @@ export function getErrorMessage(error: AppError | Error): ErrorMessageTemplate {
  * Filter recovery actions to only include those applicable to this error.
  */
 export function getApplicableRecoveryActions(
-  error: AppError
+  error: AppError,
+  canReplayOperation = true
 ): ErrorMessageTemplate['recoveryActions'] {
   const message = getErrorMessage(error)
   const applicableHints = new Set(error.recoveryHints)
 
   return message.recoveryActions.filter((action) =>
     applicableHints.has(action.hint) &&
-    SUPPORTED_RECOVERY_HINTS.has(action.hint)
+    SUPPORTED_RECOVERY_HINTS.has(action.hint) &&
+    (canReplayOperation ||
+      action.hint === 'reset-state')
   )
 }
 

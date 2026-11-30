@@ -16,11 +16,13 @@ interface Props {
   error: AppError | null;
   isRecovering?: boolean;
   successMessage?: string;
+  canReplayOperation?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   isRecovering: false,
   successMessage: "",
+  canReplayOperation: true,
 });
 
 const emit = defineEmits<{
@@ -33,7 +35,9 @@ const errorMessage = computed(() =>
   props.error ? getErrorMessage(props.error) : null,
 );
 const recoveryActions = computed(() =>
-  props.error ? getApplicableRecoveryActions(props.error) : [],
+  props.error
+    ? getApplicableRecoveryActions(props.error, props.canReplayOperation)
+    : [],
 );
 
 const handleRecoveryAction = (hint: RecoveryHint) => {

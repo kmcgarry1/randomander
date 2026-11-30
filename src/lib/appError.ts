@@ -35,6 +35,7 @@ export interface AppErrorOptions {
   operationId?: string
   requestId?: string
   originalError?: unknown
+  timestamp?: number
 }
 
 export type ErrorCorrelation = Pick<
@@ -77,7 +78,7 @@ export abstract class AppError extends Error {
     this.code = code
     this.metadata = options.metadata ?? {}
     this.recoveryHints = options.recoveryHints ?? ['retry']
-    this.timestamp = Date.now()
+    this.timestamp = options.timestamp ?? Date.now()
     this.sourceId = options.sourceId
     this.operationId = options.operationId
     this.requestId = options.requestId
