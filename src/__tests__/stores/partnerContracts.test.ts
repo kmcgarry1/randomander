@@ -28,11 +28,11 @@ describe('partner completion contracts', () => {
     setActivePinia(createPinia())
   })
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
     vi.useRealTimers()
-    clearCache()
+    await clearCache()
     localStorage.clear()
   })
 
@@ -46,7 +46,7 @@ describe('partner completion contracts', () => {
       color_identity: ['G'],
     })
     const url = `https://api.scryfall.com/cards/named?exact=${encodeURIComponent(partner.name)}`
-    setCachedValue(url, partner, 1_000, 10)
+    await setCachedValue(url, partner, 1_000, 10)
     await vi.advanceTimersByTimeAsync(1_000)
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(response({ id: 'invalid' }))

@@ -13,9 +13,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-beforeEach(() => {
+beforeEach(async () => {
   localStorage.clear()
-  clearCache()
+  await clearCache()
 })
 
 describe('EDHREC commander metadata', () => {
@@ -245,7 +245,7 @@ describe('EDHREC commander metadata', () => {
       maxEntries: 10,
       key: 'malformed-edhrec-cache',
     }
-    setCachedValue(
+    await setCachedValue(
       cache.key,
       {
         deckCount: 100,

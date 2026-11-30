@@ -304,7 +304,7 @@ There is no remote backup or cross-device sync. History and Saved are deduplicat
 
 Key: `randomander:cache:v1`
 
-Each versioned entry stores validated response data and an update timestamp. Reads lazily remove expired or malformed entries. Writes prune oldest entries by both count and a 1.5 MB serialized byte ceiling.
+Each versioned entry stores validated response data and an update timestamp. Reads lazily remove expired or malformed entries. Writes prune oldest entries by both count and a 1.5 MB serialized byte ceiling. Persistent cache mutations use the same cross-tab lock as partitioned state writes; when locking is unavailable, the in-memory cache remains usable while persistence reports failure.
 
 Defaults:
 

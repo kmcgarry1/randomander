@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PERSISTED_PARTITION_KEYS } from '../../stores/persistenceCoordinator'
+import { CACHE_KEY, clearCache, setCachedValue } from '../../lib/cache'
 import {
   captureStorageRecoveryBaseline,
   replayStorageRecovery,
@@ -8,9 +9,17 @@ import {
 describe('storage recovery baselines', () => {
   beforeEach(() => {
     localStorage.clear()
+    let lockQueue = Promise.resolve()
     vi.stubGlobal('navigator', {
       locks: {
-        request: async (_name: string, operation: () => unknown) => operation(),
+        request: (_name: string, operation: () => unknown) => {
+          const result = lockQueue.then(operation)
+          lockQueue = result.then(
+            () => undefined,
+            () => undefined
+          )
+          return result
+        },
       },
     })
   })
@@ -117,5 +126,38 @@ describe('storage recovery baselines', () => {
 
     await expect(retry).resolves.toMatchObject({ ok: false, reason: 'conflict' })
     expect(operation).not.toHaveBeenCalled()
+  })
+
+  it('serializes a normal cache write until storage recovery releases the lock', async () => {
+    await clearCache()
+    const baseline = captureStorageRecoveryBaseline([CACHE_KEY])
+    if (!baseline.ok) throw baseline.error
+    let startRecovery: (() => void) | undefined
+    let finishRecovery: (() => void) | undefined
+    const recoveryStarted = new Promise<void>((resolve) => {
+      startRecovery = resolve
+    })
+    const recoveryGate = new Promise<void>((resolve) => {
+      finishRecovery = resolve
+    })
+    const replay = replayStorageRecovery(
+      baseline.value,
+      [CACHE_KEY],
+      async () => {
+        startRecovery?.()
+        await recoveryGate
+        expect(localStorage.getItem(CACHE_KEY)).toBe(baseline.value[0]?.value)
+      }
+    )
+    await recoveryStarted
+
+    const cacheWrite = setCachedValue('after-recovery', { id: 'later' }, 60_000, 10)
+    await Promise.resolve()
+    expect(localStorage.getItem(CACHE_KEY)).toBe(baseline.value[0]?.value)
+
+    finishRecovery?.()
+    await replay
+    expect((await cacheWrite).ok).toBe(true)
+    expect(localStorage.getItem(CACHE_KEY)).not.toBe(baseline.value[0]?.value)
   })
 })

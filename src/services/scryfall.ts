@@ -229,7 +229,7 @@ const fetchScryfallJson = async <T>(
     })
     const decoded = decode(raw)
     if (options.cache?.enabled) {
-      setCachedValue(
+      await setCachedValue(
         cacheKey,
         decoded,
         options.cache.ttlMs,
@@ -259,7 +259,7 @@ const fetchScryfallJson = async <T>(
           })
           const refreshed = decode(raw)
           if (getCacheGeneration() === cacheGeneration) {
-            setCachedValue(cacheKey, refreshed, cache.ttlMs, cache.maxEntries)
+            await setCachedValue(cacheKey, refreshed, cache.ttlMs, cache.maxEntries)
           }
         })().catch((refreshError: unknown) => {
           const loggedError = refreshError instanceof Error

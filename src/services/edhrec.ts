@@ -333,7 +333,7 @@ export const fetchCommanderMeta = async (
     tags: extractTags(data),
   }
   if (cache?.enabled) {
-    setCachedValue(cacheKey, meta, cache.ttlMs, cache.maxEntries)
+    await setCachedValue(cacheKey, meta, cache.ttlMs, cache.maxEntries)
   }
   return meta
 }

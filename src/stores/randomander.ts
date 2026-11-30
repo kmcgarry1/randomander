@@ -906,7 +906,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
   const clearCacheAndRetry = async () => {
     clearError()
     // Clear the response cache for Scryfall data
-    clearCache()
+    await clearCache()
     // Retry the last draw operation
     await randomize()
   }
@@ -1300,7 +1300,11 @@ export const useRandomanderStore = defineStore('randomander', () => {
     coordinator.schedule(partitions)
     let result = await coordinator.flush()
     if (!result.ok && result.kind === 'quota') {
-      clearCache()
+      const cacheResult = await clearCache()
+      if (!cacheResult.ok) {
+        persistenceError.value = persistenceFailureMessage(cacheResult.kind)
+        return false
+      }
       result = await coordinator.retry()
     }
     return result.ok
@@ -1811,7 +1815,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
   }
 
   const clearNetworkCache = async () => {
-    const result = removeCache()
+    const result = await removeCache()
     if (result.ok) {
       clearMetadataMemory()
       if (pendingDurabilityAction === clearNetworkCache) {
@@ -1864,7 +1868,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
   }
 
   const clearAllLocalData = async () => {
-    const cacheResult = removeCache()
+    const cacheResult = await removeCache()
     if (!cacheResult.ok) {
       pendingDurabilityAction = clearAllLocalData
       persistenceNotice.value = ''

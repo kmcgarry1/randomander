@@ -5,8 +5,9 @@ import {
   type StorageResult,
 } from './storage'
 import { RuntimeDataError, isRecord } from './runtimeValidation'
-import { CacheError } from './appError'
+import { CacheError, StorageError } from './appError'
 import { getGlobalErrorLogger } from './errorLogger'
+import { withStorageLock } from './storageCoordination'
 
 export type CacheEntry = {
   value: unknown
@@ -29,6 +30,16 @@ const emptyCache = (): CacheState => ({
   version: CACHE_STATE_VERSION,
   entries: {},
 })
+
+const coordinationFailure = (error: unknown): StorageResult => {
+  const failure = new StorageError(
+    'write-failed',
+    'Cache changes could not be coordinated across tabs.',
+    { metadata: { kind: 'unavailable' }, originalError: error }
+  )
+  getGlobalErrorLogger().logError(failure, 'cache-service')
+  return { ok: false, kind: 'unavailable', error }
+}
 
 const isCacheEntry = (value: unknown): value is CacheEntry => {
   if (!value || typeof value !== 'object') return false
@@ -125,7 +136,11 @@ const loadCache = (): CacheState => {
   if (!stored.ok) return emptyCache()
   const decoded = decodeCacheState(stored.value)
   if (decoded.ok && (decoded.migrated || decoded.repaired)) {
-    writeStorage(CACHE_KEY, decoded.value)
+    void withStorageLock(() => writeStorage(CACHE_KEY, decoded.value)).then(
+      (result) => {
+        if (!result.ok) coordinationFailure(result.error)
+      }
+    )
   }
   return decoded.value
 }
@@ -155,7 +170,7 @@ const oldestKeys = () =>
       (cacheState.entries[b]?.updatedAt ?? 0)
   )
 
-const persistCache = (): StorageResult => {
+const persistCacheUnlocked = (): StorageResult => {
   let result = writeStorage(CACHE_KEY, cacheState)
   if (result.ok || result.kind !== 'quota') return result
 
@@ -167,6 +182,17 @@ const persistCache = (): StorageResult => {
     if (result.ok || result.kind !== 'quota') break
   }
   return result
+}
+
+const persistCache = async (): Promise<StorageResult> => {
+  const coordination = await withStorageLock(persistCacheUnlocked)
+  return coordination.ok
+    ? coordination.value
+    : coordinationFailure(coordination.error)
+}
+
+const persistCacheAfterRead = () => {
+  void persistCache()
 }
 
 const isExpired = (entry: CacheEntry) => entry.expiresAt <= Date.now()
@@ -181,7 +207,7 @@ export const getCachedValue = <T>(
   if (isExpired(entry) && !options?.allowExpired) {
     if (!options?.preserveExpired) {
       delete cacheState.entries[key]
-      persistCache()
+      persistCacheAfterRead()
     }
     return null
   }
@@ -190,7 +216,7 @@ export const getCachedValue = <T>(
     return decode(entry.value)
   } catch {
     delete cacheState.entries[key]
-    persistCache()
+    persistCacheAfterRead()
     return null
   }
 }
@@ -227,7 +253,7 @@ export const setCachedValue = (
   ttlMs: number,
   maxEntries: number,
   maxBytes = DEFAULT_CACHE_MAX_BYTES
-): StorageResult => {
+): Promise<StorageResult> => {
   const safeTtlMs = Number.isFinite(ttlMs) ? Math.max(0, ttlMs) : 0
   cacheState.entries[key] = {
     value,
@@ -238,7 +264,7 @@ export const setCachedValue = (
   return persistCache()
 }
 
-export const clearCache = (): StorageResult => {
+export const clearCache = (): Promise<StorageResult> => {
   cacheGeneration += 1
   cacheState = emptyCache()
   return persistCache()
@@ -247,8 +273,11 @@ export const clearCache = (): StorageResult => {
 // Clear-all uses removal rather than an empty envelope so both Randomander
 // storage keys can be absent after the action. Keep the in-memory cache intact
 // when deletion fails so the caller can safely retry.
-export const removeCache = (): StorageResult => {
-  const result = removeStorage(CACHE_KEY)
+export const removeCache = async (): Promise<StorageResult> => {
+  const coordination = await withStorageLock(() => removeStorage(CACHE_KEY))
+  const result = coordination.ok
+    ? coordination.value
+    : coordinationFailure(coordination.error)
   if (result.ok) {
     cacheGeneration += 1
     cacheState = emptyCache()

@@ -87,10 +87,10 @@ const readPersistedPreferences = () => {
   return decoded.ok ? decoded.envelope.value : null
 }
 
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
-  clearCache()
+  await clearCache()
   if (typeof localStorage !== 'undefined' && typeof localStorage.clear === 'function') {
     localStorage.clear()
   }

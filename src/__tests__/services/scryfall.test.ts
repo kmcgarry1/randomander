@@ -372,7 +372,7 @@ describe('Scryfall request policy', () => {
   it('does not use a malformed stale card as fallback', async () => {
     const { setCachedValue } = await import('../../lib/cache')
     const cache = { enabled: true, ttlMs: 1_000, maxEntries: 10, key: 'stale-invalid' }
-    setCachedValue(cache.key, { id: 'invalid' }, cache.ttlMs, cache.maxEntries)
+    await setCachedValue(cache.key, { id: 'invalid' }, cache.ttlMs, cache.maxEntries)
     await vi.advanceTimersByTimeAsync(1_000)
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({
       ok: true,
@@ -495,7 +495,7 @@ describe('Scryfall request policy', () => {
     await vi.advanceTimersByTimeAsync(150)
     expect(finishRefresh).toBeDefined()
 
-    clearCache()
+    await clearCache()
     finishRefresh?.(createCardResponse('refreshed'))
     await vi.advanceTimersByTimeAsync(0)
     expect(getCachedValue(cache.key)).toBeNull()
@@ -519,7 +519,7 @@ describe('Scryfall request policy', () => {
     const pending = fetchCardByExactName('Card', undefined, cache)
     const rejection = expect(pending).rejects.toMatchObject({ type: 'validation' })
     await vi.advanceTimersByTimeAsync(0)
-    clearCache()
+    await clearCache()
     finishFetch?.({
       ok: true, status: 200, headers: new Headers(),
       json: async () => ({ id: 'invalid' }),
@@ -555,7 +555,7 @@ describe('Scryfall request policy', () => {
       maxEntries: 10,
       key: 'named-card-fixture',
     }
-    setCachedValue(cache.key, { id: 'malformed' }, cache.ttlMs, cache.maxEntries)
+    await setCachedValue(cache.key, { id: 'malformed' }, cache.ttlMs, cache.maxEntries)
     const fetchMock = vi.fn(() => Promise.resolve(createCardResponse('recovered')))
     vi.stubGlobal('fetch', fetchMock)
     const { fetchCardByExactName } = await import('../../services/scryfall')

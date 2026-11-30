@@ -301,7 +301,7 @@ export const fetchJson = async <T>(
     }
 
     if (cache?.enabled) {
-      setCachedValue(cache.key ?? url, data, cache.ttlMs, cache.maxEntries)
+      await setCachedValue(cache.key ?? url, data, cache.ttlMs, cache.maxEntries)
     }
 
     return data
