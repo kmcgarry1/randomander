@@ -149,13 +149,13 @@ const openOptions = (event: MouseEvent) => {
     >
     <div
       v-if="persistenceError"
-      class="fixed inset-x-4 top-4 z-[70] mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 border-l-[3px] border-[var(--md-sys-color-error)] bg-[var(--md-sys-color-error-container)] px-4 py-3 text-sm text-[var(--md-sys-color-on-error-container)] shadow-[var(--md-sys-elevation-3)]"
+      class="mx-4 mt-4 flex max-w-2xl flex-wrap items-center justify-between gap-3 border-l-[3px] border-[var(--md-sys-color-error)] bg-[var(--md-sys-color-error-container)] px-4 py-3 text-sm text-[var(--md-sys-color-on-error-container)] shadow-[var(--md-sys-elevation-3)] sm:mx-auto"
       role="alert"
     >
       <span><strong>Changes are not saved.</strong> {{ persistenceError }}</span>
       <button
         type="button"
-        class="m3-button m3-button--outlined shrink-0"
+        class="m3-button m3-button--outlined shrink-0 !text-[var(--md-sys-color-on-error-container)]"
         @click="store.retryPersistence()"
       >
         Retry saving
@@ -163,13 +163,13 @@ const openOptions = (event: MouseEvent) => {
     </div>
     <div
       v-else-if="persistenceNotice"
-      class="fixed inset-x-4 top-4 z-[70] mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-3 border-l-[3px] border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-3 text-sm text-[var(--md-sys-color-on-surface)] shadow-[var(--md-sys-elevation-3)]"
+      class="mx-4 mt-4 flex max-w-2xl flex-wrap items-center justify-between gap-3 border-l-[3px] border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-3 text-sm text-[var(--md-sys-color-on-surface)] shadow-[var(--md-sys-elevation-3)] sm:mx-auto"
       role="status"
     >
       <span>{{ persistenceNotice }}</span>
       <button
         type="button"
-        class="m3-button m3-button--text shrink-0"
+        class="m3-button m3-button--text shrink-0 !text-[var(--md-sys-color-on-surface)]"
         @click="store.dismissPersistenceNotice()"
       >
         Dismiss

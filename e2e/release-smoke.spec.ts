@@ -239,6 +239,8 @@ test('recovers after a request timeout and an upstream HTTP failure', async ({
   const upstream = await installMockedUpstream(page, [
     delayed.response,
     errorResponse(503),
+    errorResponse(503),
+    errorResponse(503),
     cardResponse(recovered),
   ])
 
@@ -265,11 +267,16 @@ test('recovers after a request timeout and an upstream HTTP failure', async ({
   ).toHaveCount(0)
 
   await randomize(page)
-  await expect(page.getByRole('alert')).toContainText('Request failed (503).')
+  const serverError = page
+    .getByRole('status')
+    .filter({ hasText: 'Server Error' })
+  await expect(serverError).toContainText(
+    'The server encountered an error while processing your request.',
+  )
 
   await randomize(page)
   await expectResult(page, recovered.name)
-  expect(upstream.scryfallRequests).toHaveLength(3)
+  expect(upstream.scryfallRequests).toHaveLength(5)
   expect(upstream.remainingScryfallResponses()).toBe(0)
   expectIsolated(upstream)
 })
