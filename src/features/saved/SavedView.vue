@@ -75,8 +75,8 @@ const handleLoad = (record: PullRecord) => {
   store.loadRecord(record);
 };
 
-const handleRemove = (record: PullRecord) => {
-  store.removeSaved(record.id);
+const handleRemove = async (record: PullRecord) => {
+  await store.removeSaved(record.id);
 };
 
 const requestClear = () => {
@@ -87,7 +87,7 @@ const requestClear = () => {
 
 const confirmClear = async () => {
   const count = clearCount.value;
-  const didClear = store.clearSaved();
+  const didClear = await store.clearSaved();
   clearDialogOpen.value = false;
   if (!didClear) return;
   announcement.value = "";

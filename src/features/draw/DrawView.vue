@@ -36,8 +36,10 @@ import {
 import HeroStage from "./components/HeroStage.vue";
 import ChoiceOptionsSection from "./components/ChoiceOptionsSection.vue";
 import DrawBackdrop from "./components/DrawBackdrop.vue";
+import ErrorBanner from "./components/ErrorBanner.vue";
 import { useHeroSummary } from "./composables/useHeroSummary";
 import SavedCapacityDialog from "../saved/components/SavedCapacityDialog.vue";
+import type { RecoveryHint } from "../../lib/errorMessages";
 
 const REVEAL_TOTAL_MS = 2400;
 const REVEAL_PRELOAD_TIMEOUT_MS = 4000;
@@ -52,9 +54,12 @@ const {
   history,
   isChoiceMode,
   isLoading,
+  lastError,
+  lastRecoveryOperation,
   options,
   performance,
   saved,
+  showingCachedData,
 } = storeToRefs(store);
 
 const {
@@ -155,6 +160,8 @@ const revealComplete = ref(false);
 const saveCapacityDialogOpen = ref(false);
 const actionAnnouncement = ref("");
 const randomizeButtonRef = ref<HTMLButtonElement | null>(null);
+const isRecoveringFromError = ref(false);
+const recoverySuccessMessage = ref("");
 let revealTimer: number | undefined;
 let revealStartTimer: number | undefined;
 let revealPreloadController: AbortController | undefined;
@@ -363,7 +370,7 @@ const handleSave = async () => {
     saveCapacityDialogOpen.value = true;
     return;
   }
-  if (!store.saveCurrent()) return;
+  if (!(await store.saveCurrent())) return;
   await announce(`Saved ${heroTitle.value}.`);
   await nextTick();
   randomizeButtonRef.value?.focus({ preventScroll: true });
@@ -371,7 +378,7 @@ const handleSave = async () => {
 
 const confirmCapacitySave = async () => {
   const replacedLabel = oldestSavedLabel.value;
-  const didSave = store.saveCurrent({ replaceOldest: true });
+  const didSave = await store.saveCurrent({ replaceOldest: true });
   saveCapacityDialogOpen.value = false;
   if (!didSave) return;
   await announce(
@@ -467,6 +474,40 @@ watch(revealEnabled, (enabled) => {
   if (!enabled && hasResults.value && !revealComplete.value) finishReveal();
 });
 
+const handleErrorRecoveryAction = async (hint: RecoveryHint) => {
+  isRecoveringFromError.value = true;
+  recoverySuccessMessage.value = "";
+
+  try {
+    let recovered = false;
+    let successMessage = "";
+    switch (hint) {
+      case "retry":
+        recovered = await store.retryLastOperation();
+        successMessage = "The previous operation recovered successfully.";
+        break;
+      case "clear-cache":
+      case "clear-cache-retry":
+        recovered = await store.clearCacheAndRetry();
+        successMessage = "Cache cleared and the previous operation recovered.";
+        break;
+      case "reset-state":
+        recovered = await store.resetState();
+        successMessage = "State reset. Ready for a new draw.";
+        break;
+    }
+    if (recovered) recoverySuccessMessage.value = successMessage;
+  } finally {
+    isRecoveringFromError.value = false;
+  }
+};
+
+const handleErrorDismiss = async () => {
+  if (!(await store.clearError())) return;
+  store.errorMessage = "";
+  recoverySuccessMessage.value = "";
+};
+
 </script>
 
 <template>
@@ -474,6 +515,23 @@ watch(revealEnabled, (enabled) => {
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
       {{ actionAnnouncement }}
     </p>
+    
+    <ErrorBanner
+      :error="lastError"
+      :is-recovering="isRecoveringFromError"
+      :success-message="recoverySuccessMessage"
+      :can-replay-operation="lastRecoveryOperation !== null"
+      @recovery-action="handleErrorRecoveryAction"
+      @dismiss="handleErrorDismiss"
+    />
+    <p
+      v-if="showingCachedData"
+      role="status"
+      class="mb-4 rounded-lg bg-[var(--md-sys-color-secondary-container)] p-3 text-sm text-[var(--md-sys-color-on-secondary-container)]"
+    >
+      Showing cached data while fresh card data is unavailable.
+    </p>
+    
     <header class="mb-4 flex items-end justify-between gap-4 sm:mb-6 sm:gap-8">
       <div class="max-w-2xl">
         <h1 class="text-[clamp(1.65rem,7vw,3.15rem)] leading-[1.04] tracking-normal sm:leading-[1.02]">
@@ -663,7 +721,7 @@ watch(revealEnabled, (enabled) => {
           />
 
           <div
-            v-if="errorMessage"
+            v-if="errorMessage && !lastError"
             class="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-[var(--md-sys-color-error-container)] px-4 py-3 text-sm text-[var(--md-sys-color-on-error-container)]"
             role="alert"
           >

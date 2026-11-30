@@ -11,6 +11,9 @@ import {
   PERSISTED_PARTITION_KEYS,
   decodePartitionEnvelope,
 } from '../../stores/persistenceCoordinator'
+import { CACHE_KEY, clearCache, setCachedValue } from '../../lib/cache'
+import { NetworkError, ValidationError } from '../../lib/appError'
+import * as scryfallService from '../../services/scryfall'
 
 const options: OptionsState = {
   colorCount: 'any',
@@ -57,6 +60,43 @@ const createRecord = (id: string): PullRecord => ({
   cards: [createCard(id)],
 })
 
+const createControlledStorage = () => {
+  const values = new Map<string, string>()
+  let rejectedSetKey: string | null = null
+  let rejectedRemoveKey: string | null = null
+  const storage = {
+    get length() {
+      return values.size
+    },
+    clear: () => values.clear(),
+    getItem: (key: string) => values.get(key) ?? null,
+    key: (index: number) => [...values.keys()][index] ?? null,
+    removeItem: (key: string) => {
+      if (key === rejectedRemoveKey) {
+        throw new DOMException('Blocked', 'SecurityError')
+      }
+      values.delete(key)
+    },
+    setItem: (key: string, value: string) => {
+      if (key === rejectedSetKey) {
+        throw new DOMException('Full', 'QuotaExceededError')
+      }
+      values.set(key, value)
+    },
+  } satisfies Storage
+
+  return {
+    storage,
+    values,
+    rejectSet: (key: string | null) => {
+      rejectedSetKey = key
+    },
+    rejectRemove: (key: string | null) => {
+      rejectedRemoveKey = key
+    },
+  }
+}
+
 describe('Randomander record snapshots', () => {
   beforeEach(() => {
     localStorage.clear()
@@ -67,11 +107,11 @@ describe('Randomander record snapshots', () => {
     vi.unstubAllGlobals()
   })
 
-  it('detaches History from the record supplied by its caller', () => {
+  it('detaches History from the record supplied by its caller', async () => {
     const store = useRandomanderStore()
     const record = createChoiceRecord()
 
-    store.addHistory(record)
+    await store.addHistory(record)
     record.options.selectedColors.push('U')
     record.choices?.[0]?.cards.push(createCard('two'))
     if (record.choices?.[0]?.cards[0]?.card_faces?.[0]) {
@@ -85,12 +125,12 @@ describe('Randomander record snapshots', () => {
     ).toBe('Original face rules text.')
   })
 
-  it('keeps History, Saved, and a loaded current pull independent', () => {
+  it('keeps History, Saved, and a loaded current pull independent', async () => {
     const store = useRandomanderStore()
     const record = createChoiceRecord()
 
-    store.addHistory(record)
-    store.saveRecord(record)
+    await store.addHistory(record)
+    await store.saveRecord(record)
     const savedRecord = store.saved[0]
     expect(savedRecord).toBeDefined()
     if (!savedRecord) return
@@ -106,7 +146,7 @@ describe('Randomander record snapshots', () => {
     expect(store.choices).not.toBe(store.saved[0]?.choices)
   })
 
-  it('does not claim a pull is Saved when durable storage fails', () => {
+  it('does not claim a pull is Saved when durable storage fails', async () => {
     let quotaExceeded = true
     const values = new Map<string, string>()
     const storage = {
@@ -127,18 +167,18 @@ describe('Randomander record snapshots', () => {
     const store = useRandomanderStore()
     const record = createChoiceRecord()
 
-    expect(store.saveRecord(record)).toBe(false)
+    expect(await store.saveRecord(record)).toBe(false)
     expect(store.saved).toHaveLength(0)
     expect(store.persistenceError).toMatch(/storage is full/i)
 
     quotaExceeded = false
-    expect(store.retryPersistence()).toBe(true)
+    expect(await store.retryPersistence()).toBe(true)
     expect(store.persistenceError).toBe('')
     expect(store.persistenceNotice).toMatch(/saved/i)
     expect(values.get(PERSISTED_PARTITION_KEYS.saved)).toBeTruthy()
   })
 
-  it('evicts disposable cache before retrying durable personal state', () => {
+  it('evicts disposable cache before retrying durable personal state', async () => {
     const record = createChoiceRecord()
     const values = new Map<string, string>([
       [
@@ -184,6 +224,7 @@ describe('Randomander record snapshots', () => {
     setActivePinia(createPinia())
 
     const store = useRandomanderStore()
+    await store.retryPersistence()
 
     expect(store.persistenceError).toBe('')
     expect(store.history).toHaveLength(1)
@@ -226,25 +267,25 @@ describe('Randomander record snapshots', () => {
     expect(localStorage.getItem('randomander:state:v2')).toBe(futureState)
   })
 
-  it('rejects a 41st Saved record unless replacement is explicit', () => {
+  it('rejects a 41st Saved record unless replacement is explicit', async () => {
     const store = useRandomanderStore()
     for (let index = 0; index < 40; index += 1) {
-      expect(store.saveRecord(createRecord(String(index)))).toBe(true)
+      expect(await store.saveRecord(createRecord(String(index)))).toBe(true)
     }
 
     const atCapacity = store.saved.map((record) => record.id)
-    expect(store.saveRecord(createRecord('40'))).toBe(false)
+    expect(await store.saveRecord(createRecord('40'))).toBe(false)
     expect(store.saved.map((record) => record.id)).toEqual(atCapacity)
 
     expect(
-      store.saveRecord(createRecord('40'), { replaceOldest: true })
+      await store.saveRecord(createRecord('40'), { replaceOldest: true })
     ).toBe(true)
     expect(store.saved).toHaveLength(40)
     expect(store.saved[0]?.id).toBe('record-40')
     expect(store.saved.some((record) => record.id === 'record-0')).toBe(false)
   })
 
-  it('rolls back remove and clear mutations when persistence fails', () => {
+  it('rolls back remove and clear mutations when persistence fails', async () => {
     let rejectWrites = false
     const values = new Map<string, string>()
     const storage = {
@@ -265,30 +306,30 @@ describe('Randomander record snapshots', () => {
     const store = useRandomanderStore()
     const historyRecord = createRecord('history')
     const savedRecord = createRecord('saved')
-    store.addHistory(historyRecord)
-    expect(store.saveRecord(savedRecord)).toBe(true)
+    await store.addHistory(historyRecord)
+    expect(await store.saveRecord(savedRecord)).toBe(true)
     rejectWrites = true
 
-    expect(store.removeSaved(savedRecord.id)).toBe(false)
+    expect(await store.removeSaved(savedRecord.id)).toBe(false)
     expect(store.saved.map((record) => record.id)).toEqual([savedRecord.id])
-    expect(store.clearHistory()).toBe(false)
+    expect(await store.clearHistory()).toBe(false)
     expect(store.history.map((record) => record.id)).toEqual([historyRecord.id])
-    expect(store.clearSaved()).toBe(false)
+    expect(await store.clearSaved()).toBe(false)
     expect(store.saved.map((record) => record.id)).toEqual([savedRecord.id])
     expect(store.persistenceError).toMatch(/could not save/i)
   })
 
   it('clears both storage keys without a watcher rewriting them, then resumes persistence', async () => {
     const store = useRandomanderStore()
-    store.addHistory(createRecord('history'))
-    expect(store.saveRecord(createRecord('saved'))).toBe(true)
+    await store.addHistory(createRecord('history'))
+    expect(await store.saveRecord(createRecord('saved'))).toBe(true)
     store.openSettingsPanel()
     localStorage.setItem(
       'randomander:cache:v1',
       JSON.stringify({ version: 1, entries: {} })
     )
 
-    expect(store.clearAllLocalData()).toBe(true)
+    expect(await store.clearAllLocalData()).toBe(true)
     expect(store.activePanel).toBeNull()
     expect(store.history).toEqual([])
     expect(store.saved).toEqual([])
@@ -303,7 +344,7 @@ describe('Randomander record snapshots', () => {
     expect(localStorage.getItem('randomander:cache:v1')).toBeNull()
 
     store.theme = 'dark'
-    expect(store.retryPersistence()).toBe(true)
+    expect(await store.retryPersistence()).toBe(true)
     const preferences = decodePartitionEnvelope(
       JSON.parse(
         localStorage.getItem(PERSISTED_PARTITION_KEYS.preferences) ?? 'null'
@@ -336,14 +377,14 @@ describe('Randomander record snapshots', () => {
     const store = useRandomanderStore()
     const historyRecord = createRecord('history')
     const savedRecord = createRecord('saved')
-    store.addHistory(historyRecord)
-    expect(store.saveRecord(savedRecord)).toBe(true)
+    await store.addHistory(historyRecord)
+    expect(await store.saveRecord(savedRecord)).toBe(true)
     values.set(
       'randomander:cache:v1',
       JSON.stringify({ version: 1, entries: {} })
     )
 
-    expect(store.clearAllLocalData()).toBe(false)
+    expect(await store.clearAllLocalData()).toBe(false)
     expect(store.history.map((record) => record.id)).toEqual([historyRecord.id])
     expect(store.saved.map((record) => record.id)).toEqual([savedRecord.id])
     expect(values.has(PERSISTED_PARTITION_KEYS.history)).toBe(true)
@@ -354,7 +395,7 @@ describe('Randomander record snapshots', () => {
     )
 
     rejectStateRemoval = false
-    expect(store.retryPersistence()).toBe(true)
+    expect(await store.retryPersistence()).toBe(true)
     await nextTick()
     expect(store.history).toEqual([])
     expect(store.saved).toEqual([])
@@ -363,6 +404,162 @@ describe('Randomander record snapshots', () => {
     expect(values.has(PERSISTED_PARTITION_KEYS.history)).toBe(false)
     expect(values.has(PERSISTED_PARTITION_KEYS.saved)).toBe(false)
     expect(values.has('randomander:cache:v1')).toBe(false)
+  })
+
+  it('restores and retries a failed History write after store recreation', async () => {
+    let rejectHistoryWrites = true
+    const values = new Map<string, string>()
+    const storage = {
+      get length() {
+        return values.size
+      },
+      clear: () => values.clear(),
+      getItem: (key: string) => values.get(key) ?? null,
+      key: (index: number) => [...values.keys()][index] ?? null,
+      removeItem: (key: string) => values.delete(key),
+      setItem: (key: string, value: string) => {
+        if (rejectHistoryWrites && key === PERSISTED_PARTITION_KEYS.history) {
+          throw new DOMException('Full', 'QuotaExceededError')
+        }
+        values.set(key, value)
+      },
+    } satisfies Storage
+    vi.stubGlobal('localStorage', storage)
+    setActivePinia(createPinia())
+    const store = useRandomanderStore()
+    const record = createRecord('recovered-history')
+
+    expect(await store.addHistory(record)).toBe(false)
+    expect(store.lastRecoveryOperation).toMatchObject({
+      kind: 'storage',
+      operation: 'add-history',
+      affectedTargets: [CACHE_KEY, PERSISTED_PARTITION_KEYS.history],
+    })
+
+    setActivePinia(createPinia())
+    const restored = useRandomanderStore()
+    expect(restored.history).toEqual([])
+    expect(restored.lastRecoveryOperation).toMatchObject({
+      kind: 'storage',
+      operation: 'add-history',
+      input: { record: { id: record.id } },
+    })
+
+    rejectHistoryWrites = false
+    expect(await restored.retryLastOperation()).toBe(true)
+    expect(restored.history.map((item) => item.id)).toEqual([record.id])
+    expect(values.has(PERSISTED_PARTITION_KEYS.history)).toBe(true)
+    expect(values.has('randomander:state:v3:error')).toBe(false)
+  })
+
+  it('records and safely replays known partial effects from clear-all', async () => {
+    let rejectLegacyRemoval = false
+    const values = new Map<string, string>()
+    const storage = {
+      get length() {
+        return values.size
+      },
+      clear: () => values.clear(),
+      getItem: (key: string) => values.get(key) ?? null,
+      key: (index: number) => [...values.keys()][index] ?? null,
+      removeItem: (key: string) => {
+        if (rejectLegacyRemoval && key === 'randomander:state:v2') {
+          throw new DOMException('Blocked', 'SecurityError')
+        }
+        values.delete(key)
+      },
+      setItem: (key: string, value: string) => values.set(key, value),
+    } satisfies Storage
+    vi.stubGlobal('localStorage', storage)
+    setActivePinia(createPinia())
+    const store = useRandomanderStore()
+    await clearCache()
+    await store.addHistory(createRecord('partial-history'))
+    await store.saveRecord(createRecord('partial-saved'))
+    await setCachedValue('partial-cache', { id: 'cached' }, 60_000, 10)
+    rejectLegacyRemoval = true
+
+    expect(await store.clearAllLocalData()).toBe(false)
+    expect(store.lastRecoveryOperation).toMatchObject({
+      kind: 'storage',
+      operation: 'clear-all-local-data',
+      knownPartialEffects: [CACHE_KEY],
+    })
+
+    rejectLegacyRemoval = false
+    expect(await store.retryLastOperation()).toBe(true)
+    expect(store.history).toEqual([])
+    expect(store.saved).toEqual([])
+    expect(values.has(CACHE_KEY)).toBe(false)
+    expect(values.has(PERSISTED_PARTITION_KEYS.history)).toBe(false)
+    expect(values.has(PERSISTED_PARTITION_KEYS.saved)).toBe(false)
+  })
+
+  it('captures and replays save, remove, clear, and cache operations', async () => {
+    const controlledStorage = createControlledStorage()
+    vi.stubGlobal('localStorage', controlledStorage.storage)
+    setActivePinia(createPinia())
+    const store = useRandomanderStore()
+    await clearCache()
+
+    const savedRecord = createRecord('storage-replay')
+    controlledStorage.rejectSet(PERSISTED_PARTITION_KEYS.saved)
+    expect(await store.saveRecord(savedRecord)).toBe(false)
+    expect(store.lastRecoveryOperation).toMatchObject({
+      kind: 'storage',
+      operation: 'save-record',
+      input: { record: { id: savedRecord.id }, saveOptions: {} },
+    })
+    controlledStorage.rejectSet(null)
+    expect(await store.retryLastOperation()).toBe(true)
+
+    controlledStorage.rejectSet(PERSISTED_PARTITION_KEYS.saved)
+    expect(await store.removeSaved(savedRecord.id)).toBe(false)
+    expect(store.lastRecoveryOperation).toMatchObject({
+      kind: 'storage',
+      operation: 'remove-saved',
+      input: { id: savedRecord.id },
+    })
+    controlledStorage.rejectSet(null)
+    expect(await store.retryLastOperation()).toBe(true)
+    expect(store.saved).toEqual([])
+
+    const historyRecord = createRecord('history-replay')
+    await store.addHistory(historyRecord)
+    controlledStorage.rejectSet(PERSISTED_PARTITION_KEYS.history)
+    expect(await store.clearHistory()).toBe(false)
+    expect(store.lastRecoveryOperation).toMatchObject({
+      kind: 'storage',
+      operation: 'clear-history',
+      input: null,
+    })
+    controlledStorage.rejectSet(null)
+    expect(await store.retryLastOperation()).toBe(true)
+    expect(store.history).toEqual([])
+
+    await store.saveRecord(savedRecord)
+    controlledStorage.rejectSet(PERSISTED_PARTITION_KEYS.saved)
+    expect(await store.clearSaved()).toBe(false)
+    expect(store.lastRecoveryOperation).toMatchObject({
+      kind: 'storage',
+      operation: 'clear-saved',
+      input: null,
+    })
+    controlledStorage.rejectSet(null)
+    expect(await store.retryLastOperation()).toBe(true)
+    expect(store.saved).toEqual([])
+
+    await setCachedValue('cache-replay', { id: 'cached' }, 60_000, 10)
+    controlledStorage.rejectRemove(CACHE_KEY)
+    expect(await store.clearNetworkCache()).toBe(false)
+    expect(store.lastRecoveryOperation).toMatchObject({
+      kind: 'storage',
+      operation: 'clear-network-cache',
+      input: null,
+    })
+    controlledStorage.rejectRemove(null)
+    expect(await store.retryLastOperation()).toBe(true)
+    expect(controlledStorage.values.has(CACHE_KEY)).toBe(false)
   })
 })
 
@@ -449,29 +646,29 @@ describe('Randomander state transitions', () => {
     expect(store.choices).toHaveLength(1)
   })
 
-  it('handles loading a record from saved collection', () => {
+  it('handles loading a record from saved collection', async () => {
     const store = useRandomanderStore()
     const record = createRecord('test')
-    store.saveRecord(record)
+    await store.saveRecord(record)
 
     store.loadRecord(store.saved[0]!)
     expect(store.mode).toBe(record.mode)
     expect(store.choices).toBeDefined()
   })
 
-  it('manages history collection limit', () => {
+  it('manages history collection limit', async () => {
     const store = useRandomanderStore()
     for (let i = 0; i < 50; i++) {
-      store.addHistory(createRecord(String(i)))
+      await store.addHistory(createRecord(String(i)))
     }
 
     expect(store.history.length).toBeLessThanOrEqual(40)
   })
 
-  it('manages saved collection limit', () => {
+  it('manages saved collection limit', async () => {
     const store = useRandomanderStore()
     for (let i = 0; i < 50; i++) {
-      store.saveRecord(createRecord(String(i)))
+      await store.saveRecord(createRecord(String(i)))
     }
 
     expect(store.saved.length).toBeLessThanOrEqual(40)
@@ -540,5 +737,287 @@ describe('Randomander state transitions', () => {
     const groups = store.choices.map((c) => c.cards)
     expect(groups).toHaveLength(2)
     expect(groups[0]).not.toBe(groups[1])
+  })
+
+  describe('error state management', () => {
+    it('stores error in lastError and errorHistory on setError', () => {
+      localStorage.clear()
+      const store = useRandomanderStore()
+      const error = new ValidationError(
+        'schema-mismatch',
+        'Test validation error'
+      )
+
+      store.setError(error)
+
+      expect(store.lastError).toBe(error)
+      expect(store.errorHistory.length).toBe(1)
+      expect(store.errorHistory[0]).toBe(error)
+    })
+
+    it('persists error to localStorage on setError', () => {
+      localStorage.clear()
+      const store = useRandomanderStore()
+      const error = new ValidationError(
+        'schema-mismatch',
+        'Test validation error'
+      )
+
+      store.setError(error)
+
+      const persisted = localStorage.getItem('randomander:state:v3:error')
+      expect(persisted).toBeTruthy()
+      const parsed = JSON.parse(persisted!)
+      expect(parsed.schema).toBe('randomander-recovery')
+      expect(parsed.error.type).toBe('validation')
+      expect(parsed.error.code).toBe('schema-mismatch')
+      expect(parsed.operation.kind).toBe('draw')
+    })
+
+    it('restores and retries a validated draw after store recreation', async () => {
+      localStorage.clear()
+      const store = useRandomanderStore()
+      const error = new ValidationError('schema-mismatch', 'Test validation error')
+
+      store.setError(error)
+      setActivePinia(createPinia())
+
+      const restored = useRandomanderStore()
+      expect(restored.lastError).toMatchObject({
+        type: 'validation',
+        code: 'schema-mismatch',
+        message: 'Test validation error',
+      })
+      expect(restored.lastRecoveryOperation).toMatchObject({
+        kind: 'draw',
+        mode: 'commander',
+      })
+      vi.spyOn(scryfallService, 'fetchRandomCard').mockResolvedValue(
+        createCard('restored-retry')
+      )
+
+      expect(await restored.retryLastOperation()).toBe(true)
+      expect(restored.cards[0]?.id).toBe('restored-retry')
+    })
+
+    it('restores and retries partner and choice operations after reload', async () => {
+      const primary: ScryfallCard = {
+        ...createCard('partner-primary'),
+        oracle_text: 'Partner',
+        keywords: ['Partner'],
+      }
+      const partner: ScryfallCard = {
+        ...createCard('partner-result'),
+        oracle_text: 'Partner',
+        keywords: ['Partner'],
+      }
+      vi.spyOn(scryfallService, 'fetchRandomCard')
+        .mockRejectedValueOnce(
+          new NetworkError('connection-failed', 'Request failed')
+        )
+        .mockResolvedValueOnce(partner)
+        .mockRejectedValueOnce(
+          new NetworkError('connection-failed', 'Request failed')
+        )
+        .mockResolvedValueOnce(partner)
+        .mockRejectedValueOnce(
+          new NetworkError('connection-failed', 'Request failed')
+        )
+        .mockResolvedValueOnce({
+          ...createCard('background-commander'),
+          oracle_text: 'Choose a Background',
+        })
+
+      const primaryStore = useRandomanderStore()
+      primaryStore.mode = 'partner'
+      primaryStore.cards = [primary]
+      expect(await primaryStore.randomizePartnerForPrimary()).toBe(false)
+      expect(primaryStore.lastRecoveryOperation).toMatchObject({
+        kind: 'partner-primary',
+        primary: { id: primary.id },
+      })
+
+      setActivePinia(createPinia())
+      const restoredPrimary = useRandomanderStore()
+      expect(await restoredPrimary.retryLastOperation()).toBe(true)
+      expect(restoredPrimary.cards.map((card) => card.id)).toEqual([
+        primary.id,
+        partner.id,
+      ])
+
+      restoredPrimary.mode = 'partner'
+      restoredPrimary.choices = [{ id: 'choice-1', cards: [primary] }]
+      expect(await restoredPrimary.randomizePartnerForChoice(0)).toBe(false)
+      expect(restoredPrimary.lastRecoveryOperation).toMatchObject({
+        kind: 'partner-choice',
+        choiceIndex: 0,
+        choices: [{ id: 'choice-1', cards: [{ id: primary.id }] }],
+      })
+
+      setActivePinia(createPinia())
+      const restoredChoice = useRandomanderStore()
+      expect(await restoredChoice.retryLastOperation()).toBe(true)
+      expect(
+        restoredChoice.choices[0]?.cards.map((card) => card.id)
+      ).toEqual([primary.id, partner.id])
+
+      const background: ScryfallCard = {
+        ...createCard('background'),
+        type_line: 'Enchantment — Background',
+        oracle_text: 'Background rules text.',
+      }
+      const backgroundStore = useRandomanderStore()
+      backgroundStore.cards = [background]
+      expect(
+        await backgroundStore.randomizeCommanderForBackground()
+      ).toBe(false)
+      expect(backgroundStore.lastRecoveryOperation).toMatchObject({
+        kind: 'commander-for-background',
+        background: { id: background.id },
+      })
+
+      setActivePinia(createPinia())
+      const restoredBackground = useRandomanderStore()
+      expect(await restoredBackground.retryLastOperation()).toBe(true)
+      expect(restoredBackground.cards.map((card) => card.id)).toEqual([
+        'background-commander',
+        background.id,
+      ])
+    })
+
+    it('maintains error history limit of 10 entries', () => {
+      localStorage.clear()
+      const store = useRandomanderStore()
+
+      for (let i = 0; i < 15; i++) {
+        const error = new ValidationError(
+          'schema-mismatch',
+          `Error ${i}`
+        )
+        store.setError(error)
+      }
+
+      expect(store.errorHistory.length).toBe(10)
+      // Most recent error should be at index 0
+      expect(store.errorHistory[0]?.message).toBe('Error 14')
+      // Oldest error should be at index 9
+      expect(store.errorHistory[9]?.message).toBe('Error 5')
+    })
+
+    it('clears error on clearError', async () => {
+      localStorage.clear()
+      const store = useRandomanderStore()
+      const error = new ValidationError(
+        'schema-mismatch',
+        'Test error'
+      )
+
+      store.setError(error)
+      expect(store.lastError).not.toBeNull()
+
+      await store.clearError()
+
+      expect(store.lastError).toBeNull()
+      expect(localStorage.getItem('randomander:state:v3:error')).toBeNull()
+    })
+
+    it('removes persisted error from localStorage on clearError', async () => {
+      localStorage.clear()
+      const store = useRandomanderStore()
+      const error = new ValidationError(
+        'schema-mismatch',
+        'Test error'
+      )
+
+      store.setError(error)
+      expect(localStorage.getItem('randomander:state:v3:error')).toBeTruthy()
+
+      await store.clearError()
+
+      expect(localStorage.getItem('randomander:state:v3:error')).toBeNull()
+    })
+
+    it('reports an error persistence failure without losing in-memory recovery state', async () => {
+      const store = useRandomanderStore()
+      const error = new ValidationError('schema-mismatch', 'Test error')
+      vi.stubGlobal('localStorage', {
+        setItem: () => {
+          throw new DOMException('Blocked', 'SecurityError')
+        },
+      })
+
+      await store.setError(error)
+
+      expect(store.lastError).toBe(error)
+      expect(store.errorHistory[0]).toBe(error)
+      expect(store.persistenceNotice).toMatch(/could not be saved/i)
+    })
+
+    it('preserves the error and reports when persisted recovery cannot be cleared', async () => {
+      const store = useRandomanderStore()
+      const error = new ValidationError('schema-mismatch', 'Test error')
+      store.setError(error)
+      vi.stubGlobal('localStorage', {
+        removeItem: () => {
+          throw new DOMException('Blocked', 'SecurityError')
+        },
+      })
+
+      await store.clearError()
+
+      expect(store.lastError).toBe(error)
+      expect(store.persistenceNotice).toMatch(/may reappear after reload/i)
+    })
+
+    it('handles retryLastOperation when no error exists', async () => {
+      const store = useRandomanderStore()
+      vi.spyOn(store, 'randomize').mockResolvedValue(true)
+
+      store.lastError = null
+      await store.retryLastOperation()
+
+      expect(store.randomize).not.toHaveBeenCalled()
+    })
+
+    it('clears error on successful retryLastOperation', async () => {
+      const store = useRandomanderStore()
+      const error = new ValidationError(
+        'schema-mismatch',
+        'Test error'
+      )
+
+      store.setError(error)
+      expect(store.lastError).not.toBeNull()
+
+      vi.spyOn(scryfallService, 'fetchRandomCard').mockResolvedValue(
+        createCard('retry')
+      )
+      await store.retryLastOperation()
+
+      expect(store.lastError).toBeNull()
+    })
+
+    it('retains error state when retry does not succeed', async () => {
+      const store = useRandomanderStore()
+      const error = new ValidationError('schema-mismatch', 'Test validation error')
+      store.setError(error)
+      vi.spyOn(scryfallService, 'fetchRandomCard').mockRejectedValue(
+        new Error('Retry failed')
+      )
+
+      await store.retryLastOperation()
+
+      expect(store.lastError).toBe(error)
+    })
+
+    it('stores classified errors reported by the draw workflow', async () => {
+      const store = useRandomanderStore()
+      const error = new NetworkError('timeout', 'Request timed out')
+      vi.spyOn(scryfallService, 'fetchRandomCard').mockRejectedValue(error)
+
+      expect(await store.randomize()).toBe(false)
+      expect(store.lastError).toBe(error)
+      expect(error.operationId).toBeTruthy()
+    })
   })
 })

@@ -25,7 +25,12 @@ import {
 } from '../lib/storage'
 import { recordDrawMetric } from '../lib/operationalMetrics'
 import { mapDrawOutcome } from '../lib/drawOutcomeMetrics'
-import { clearCache, removeCache } from '../lib/cache'
+import {
+  CACHE_KEY,
+  clearCache,
+  clearCacheWhileLocked,
+  removeCacheWhileLocked,
+} from '../lib/cache'
 import {
   compileColorFilter,
   formatColorCountLabel,
@@ -37,6 +42,11 @@ import {
   RequestTimeoutError,
   type CacheOptions,
 } from '../services/http'
+import {
+  AppError,
+  StorageError,
+} from '../lib/appError'
+import { getGlobalErrorLogger } from '../lib/errorLogger'
 import {
   createDrawWorkflowContext,
   DRAW_WORKFLOW_DEADLINE_MS,
@@ -56,6 +66,8 @@ import {
 } from './randomanderPersistence'
 import {
   PERSISTED_PARTITIONS,
+  PERSISTED_PARTITION_KEYS,
+  LEGACY_PERSISTED_STATE_KEY,
   createPersistenceCoordinator,
   createPersistenceWriterId,
   loadPersistedState,
@@ -63,6 +75,7 @@ import {
   type PersistedPartitionValues,
   type PersistenceFlushResult,
 } from './persistenceCoordinator'
+import { withStorageLock } from '../lib/storageCoordination'
 import {
   getPullRecordFingerprint,
   getResultFingerprint,
@@ -80,6 +93,23 @@ import {
   getPartnerActionLabel,
   requireLegalPartnerPair,
 } from './randomanderPairing'
+import {
+  RECOVERY_RECORD_KEY,
+  decodeRecoveryOperation,
+  decodeRecoveryRecord,
+  serializeRecoveryRecord,
+  type RecoveryOperationDescriptor,
+} from './recoveryRecord'
+import {
+  clearRecoveryRecordFromBothBackends,
+  readRecoveryRecord,
+  writeRecoveryRecord,
+} from './recoveryPersistence'
+import {
+  captureStorageRecoveryBaseline,
+  replayStorageRecovery,
+  type StorageRecoveryTarget,
+} from './storageRecovery'
 
 export {
   DRAW_WORKFLOW_CALL_BUDGET,
@@ -293,6 +323,23 @@ const persistenceFailureMessage = (kind: StorageFailureKind) => {
 
 export const useRandomanderStore = defineStore('randomander', () => {
   const loadedPersistence = loadPersistedState()
+  let recoveryLoadError: unknown = null
+  let invalidRecoveryRecord = false
+  let loadedRecovery: ReturnType<typeof decodeRecoveryRecord> = null
+  let rawRecovery: string | null = null
+  try {
+    rawRecovery = localStorage.getItem(RECOVERY_RECORD_KEY)
+    if (rawRecovery !== null) {
+      try {
+        loadedRecovery = decodeRecoveryRecord(JSON.parse(rawRecovery))
+        invalidRecoveryRecord = loadedRecovery === null
+      } catch {
+        invalidRecoveryRecord = true
+      }
+    }
+  } catch (error) {
+    recoveryLoadError = error
+  }
   const persisted = loadedPersistence.state
   const persistedView = persisted.view
   const initialPanel =
@@ -325,6 +372,12 @@ export const useRandomanderStore = defineStore('randomander', () => {
   const sparkPalette = ref<string[] | null>(null)
   const isLoading = ref(false)
   const errorMessage = ref('')
+  const showingCachedData = ref(false)
+  const lastError = ref<AppError | null>(loadedRecovery?.error ?? null)
+  const lastRecoveryOperation = shallowRef<RecoveryOperationDescriptor | null>(
+    loadedRecovery?.operation ?? null
+  )
+  const errorHistory = ref<AppError[]>([])
   const initialPersistenceFailure: StorageFailureKind | null =
     loadedPersistence.failures[0] ?? null
   const persistenceError = ref(
@@ -332,16 +385,71 @@ export const useRandomanderStore = defineStore('randomander', () => {
       ? persistenceFailureMessage(initialPersistenceFailure)
       : ''
   )
-  const persistenceNotice = ref('')
+  const persistenceNotice = ref(
+    recoveryLoadError
+      ? 'Saved recovery state could not be read and may not be available.'
+      : invalidRecoveryRecord
+        ? 'Saved recovery data is invalid and cannot be safely retried.'
+        : loadedRecovery?.error && !loadedRecovery.operation
+          ? 'The saved error was restored, but its operation could not be safely retried.'
+          : ''
+  )
+  const recoveryReady = ref(rawRecovery !== null)
   const metadataSurfaceVisible = ref(false)
   const resultProvenance = shallowRef<ResultProvenance | null>(null)
 
   let activeWorkflow: ActiveDrawWorkflow | null = null
+  let recoveryPersistenceMutationId = 0
+  if (rawRecovery === null) {
+    const mutationId = recoveryPersistenceMutationId
+    void readRecoveryRecord().then((result) => {
+      recoveryReady.value = true
+      if (mutationId !== recoveryPersistenceMutationId) return
+      if (!result.ok) {
+        recoveryLoadError = result.error
+        persistenceNotice.value =
+          'Saved recovery state could not be read and may not be available.'
+        getGlobalErrorLogger().logError(
+          new StorageError(
+            'write-failed',
+            'The saved recovery state could not be read.',
+            {
+              sourceId: RECOVERY_RECORD_KEY,
+              originalError: result.error,
+            }
+          ),
+          'error-recovery'
+        )
+        return
+      }
+
+      recoveryLoadError = null
+      if (result.value !== null) {
+        try {
+          loadedRecovery = decodeRecoveryRecord(JSON.parse(result.value))
+          invalidRecoveryRecord = loadedRecovery === null
+        } catch {
+          loadedRecovery = null
+          invalidRecoveryRecord = true
+        }
+      }
+      lastError.value = loadedRecovery?.error ?? null
+      lastRecoveryOperation.value = loadedRecovery?.operation ?? null
+      persistenceNotice.value = invalidRecoveryRecord
+        ? 'Saved recovery data is invalid and cannot be safely retried.'
+        : loadedRecovery?.error && !loadedRecovery.operation
+          ? 'The saved error was restored, but its operation could not be safely retried.'
+          : ''
+    })
+  }
+
+  const workflowsUsingStaleCache = new WeakSet<ActiveDrawWorkflow>()
   let suppressQueryInvalidation = false
   let suppressPersistenceWatch = false
   let persistenceCoordinator: ReturnType<
     typeof createPersistenceCoordinator
   > | null = null
+  let storageRecoveryReplayLockHeld = false
   const workflowMetricStartedAt = new Map<string, number>()
   const workflowMetricErrors = new Map<string, unknown>()
   const tagController = ref<AbortController | null>(null)
@@ -349,7 +457,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
   const metadataStateLookup = ref<Record<string, MetadataLoadState>>({})
   const tagRequestId = ref(0)
   const metaCache = reactive(new Map<string, EdhrecMeta>())
-  let pendingDurabilityAction: (() => boolean) | null = null
+  let pendingDurabilityAction: (() => boolean | Promise<boolean>) | null = null
   const isOptionsOpen = computed(() => activePanel.value === 'filters')
 
   const cacheOptions = computed<CacheOptions | undefined>(() => {
@@ -574,6 +682,22 @@ export const useRandomanderStore = defineStore('randomander', () => {
   const getCurrentRequestSignature = () =>
     getRequestSignature(mode.value, snapshotOptions())
 
+  const applyRecoveryInputs = (operation: {
+    mode: Mode
+    options: OptionsState
+  }) => {
+    suppressQueryInvalidation = true
+    try {
+      mode.value = operation.mode
+      Object.assign(options, {
+        ...operation.options,
+        selectedColors: [...operation.options.selectedColors],
+      })
+    } finally {
+      suppressQueryInvalidation = false
+    }
+  }
+
   const captureRequestConfig = (): DrawRequestConfig => {
     const requestMode = mode.value
     const requestOptions = snapshotOptions()
@@ -763,7 +887,15 @@ export const useRandomanderStore = defineStore('randomander', () => {
     }
   }
 
-  const beginWorkflow = () => {
+  const beginWorkflow = (
+    recoveryOperationFor: (
+      config: DrawRequestConfig
+    ) => RecoveryOperationDescriptor = (config) => ({
+      kind: 'draw',
+      mode: config.mode,
+      options: cloneRequestOptions(config.options),
+    })
+  ) => {
     if (activeWorkflow) cancelWorkflow(activeWorkflow, 'superseded')
     const config = captureRequestConfig()
     errorMessage.value = ''
@@ -777,9 +909,24 @@ export const useRandomanderStore = defineStore('randomander', () => {
       })
       return null
     }
+    const recoveryOperation = recoveryOperationFor(config)
     const workflow = createDrawWorkflowContext(
       createId(),
-      config
+      config,
+      Date.now(),
+      (error, operationId) => {
+        const classifiedError =
+          error instanceof AppError
+            ? error
+            : isScryfallRequestError(error) &&
+                error.cause instanceof AppError
+              ? error.cause
+              : null
+        if (classifiedError) {
+          classifiedError.setCorrelation(operationId)
+          setError(classifiedError, recoveryOperation)
+        }
+      }
     )
     workflowMetricStartedAt.set(workflow.id, metricNow())
     activeWorkflow = workflow
@@ -863,7 +1010,372 @@ export const useRandomanderStore = defineStore('randomander', () => {
     if (activeWorkflow !== workflow) return
     workflowMetricErrors.set(workflow.id, error)
     const message = getWorkflowErrorMessage(error, workflow, fallback)
+    workflow.reportError(error)
     if (message !== null) errorMessage.value = message
+  }
+
+  const setError = (
+    error: AppError,
+    operation?: RecoveryOperationDescriptor | null
+  ) => {
+    const operationToSave =
+      operation === undefined
+        ? error.type === 'network' || error.type === 'validation'
+          ? {
+              kind: 'draw' as const,
+              mode: mode.value,
+              options: cloneRequestOptions(snapshotOptions()),
+            }
+          : null
+        : operation
+    let validatedOperation: RecoveryOperationDescriptor | null = null
+    if (operationToSave) {
+      try {
+        validatedOperation = decodeRecoveryOperation(
+          JSON.parse(JSON.stringify(operationToSave))
+        )
+      } catch {
+        validatedOperation = null
+      }
+      if (!validatedOperation) {
+        persistenceNotice.value =
+          'The failed operation could not be verified and cannot be safely retried.'
+      }
+    }
+    const noticeAfterPersistence = persistenceNotice.value
+    lastError.value = error
+    lastRecoveryOperation.value = validatedOperation
+    errorHistory.value.unshift(error)
+    if (errorHistory.value.length > 10) {
+      errorHistory.value.pop()
+    }
+
+    const mutationId = ++recoveryPersistenceMutationId
+    let serialized: string
+    try {
+      serialized = serializeRecoveryRecord(error, validatedOperation)
+    } catch (cause) {
+      persistenceNotice.value =
+        'This error could not be saved for recovery after a page reload.'
+      getGlobalErrorLogger().logError(
+        new StorageError(
+          'write-failed',
+          'The error recovery state could not be serialized.',
+          {
+            sourceId: RECOVERY_RECORD_KEY,
+            operationId: error.operationId,
+            requestId: error.requestId,
+            originalError: cause,
+          }
+        ),
+        'error-recovery'
+      )
+      return Promise.resolve(false)
+    }
+    persistenceNotice.value = 'Saving error recovery state…'
+    return writeRecoveryRecord(serialized).then((result) => {
+      if (mutationId !== recoveryPersistenceMutationId) return result.ok
+      if (!result.ok) {
+        persistenceNotice.value =
+          'This error could not be saved for recovery after a page reload.'
+        getGlobalErrorLogger().logError(
+          new StorageError(
+            'write-failed',
+            'The error recovery state could not be saved.',
+            {
+              sourceId: RECOVERY_RECORD_KEY,
+              operationId: error.operationId,
+              requestId: error.requestId,
+              originalError: result.error,
+              metadata: result.localStorageError
+                ? { indexedDbFallbackFailed: true }
+                : {},
+            }
+          ),
+          'error-recovery'
+        )
+        return false
+      }
+      if (result.cleanupError) {
+        persistenceNotice.value =
+          'The error was saved, but an older recovery copy could not be cleared and may reappear after reload.'
+        getGlobalErrorLogger().logError(
+          new StorageError(
+            'write-failed',
+            'An older recovery record could not be cleared after IndexedDB fallback.',
+            {
+              sourceId: RECOVERY_RECORD_KEY,
+              operationId: error.operationId,
+              requestId: error.requestId,
+              originalError: result.cleanupError,
+            }
+          ),
+          'error-recovery'
+        )
+        return true
+      }
+      if (persistenceNotice.value === 'Saving error recovery state…') {
+        persistenceNotice.value = noticeAfterPersistence
+      }
+      return true
+    })
+  }
+
+  const clearError = async () => {
+    const mutationId = ++recoveryPersistenceMutationId
+    const error = lastError.value
+    const result = await clearRecoveryRecordFromBothBackends()
+    if (!result.ok) {
+      if (mutationId === recoveryPersistenceMutationId) {
+        persistenceNotice.value =
+          'The saved recovery error could not be cleared and may reappear after reload.'
+        getGlobalErrorLogger().logError(
+          new StorageError(
+            'write-failed',
+            'The saved error recovery state could not be cleared from both backends.',
+            {
+              sourceId: RECOVERY_RECORD_KEY,
+              operationId: error?.operationId,
+              requestId: error?.requestId,
+              originalError: result.errors[0],
+              metadata: { backendFailures: result.errors.length },
+            }
+          ),
+          'error-recovery'
+        )
+      }
+      return false
+    }
+    if (mutationId !== recoveryPersistenceMutationId) return false
+    lastError.value = null
+    lastRecoveryOperation.value = null
+    return true
+  }
+
+  type StorageRecoveryOperation = Extract<
+    RecoveryOperationDescriptor,
+    { kind: 'storage' }
+  >
+
+  const reportStorageRecoveryFailure = (
+    operation: StorageRecoveryOperation['operation'],
+    input: StorageRecoveryOperation['input'],
+    affectedTargets: string[],
+    message: string,
+    baseline: StorageRecoveryTarget[] | null,
+    knownPartialEffects: string[] = [],
+    recoveryFailure?: string,
+    originalError?: unknown
+  ) => {
+    const recoveryOperation: StorageRecoveryOperation | null = baseline
+      ? {
+          kind: 'storage',
+          operation,
+          input,
+          affectedTargets,
+          baseline,
+          knownPartialEffects,
+        }
+      : null
+    if (!recoveryOperation) {
+      persistenceNotice.value =
+        'The failed storage operation could not be verified and cannot be safely retried.'
+    }
+    setError(
+      new StorageError('write-failed', message, {
+        metadata: recoveryFailure ? { recoveryFailure } : {},
+        originalError,
+      }),
+      recoveryOperation
+    )
+  }
+
+  const executeStorageMutation = async (
+    operation: StorageRecoveryOperation['operation'],
+    input: StorageRecoveryOperation['input'],
+    affectedTargets: string[],
+    message: string,
+    action: () => boolean | Promise<boolean>
+  ): Promise<boolean> => {
+    const before = captureStorageRecoveryBaseline(affectedTargets)
+    if (!before.ok) {
+      reportStorageRecoveryFailure(
+        operation,
+        input,
+        affectedTargets,
+        message,
+        null,
+        [],
+        before.reason,
+        before.error
+      )
+      return false
+    }
+
+    const wasLockHeld = storageRecoveryReplayLockHeld
+    storageRecoveryReplayLockHeld = true
+    try {
+      if (await action()) return true
+
+      const after = captureStorageRecoveryBaseline(affectedTargets)
+      const knownPartialEffects = after.ok
+        ? after.value
+            .filter(
+              (target) =>
+                before.value.find((original) => original.key === target.key)
+                  ?.value !== target.value
+            )
+            .map((target) => target.key)
+        : []
+      reportStorageRecoveryFailure(
+        operation,
+        input,
+        affectedTargets,
+        message,
+        after.ok ? after.value : null,
+        knownPartialEffects,
+        after.ok ? undefined : after.reason,
+        after.ok ? undefined : after.error
+      )
+      return false
+    } finally {
+      storageRecoveryReplayLockHeld = wasLockHeld
+    }
+  }
+
+  const runStorageMutation = async (
+    operation: StorageRecoveryOperation['operation'],
+    input: StorageRecoveryOperation['input'],
+    affectedTargets: string[],
+    message: string,
+    action: () => boolean | Promise<boolean>
+  ) => {
+    if (storageRecoveryReplayLockHeld) {
+      return executeStorageMutation(
+        operation,
+        input,
+        affectedTargets,
+        message,
+        action
+      )
+    }
+
+    const coordination = await withStorageLock(() =>
+      executeStorageMutation(
+        operation,
+        input,
+        affectedTargets,
+        message,
+        action
+      )
+    )
+    if (coordination.ok) return coordination.value
+
+    persistenceError.value = persistenceFailureMessage('unavailable')
+    reportStorageRecoveryFailure(
+      operation,
+      input,
+      affectedTargets,
+      message,
+      null,
+      [],
+      'coordination-unavailable',
+      coordination.error
+    )
+    return false
+  }
+
+  const retryLastOperation = async () => {
+    const operation = lastRecoveryOperation.value
+    if (!lastError.value || !operation) return false
+    let succeeded = false
+    switch (operation.kind) {
+      case 'draw':
+        applyRecoveryInputs(operation)
+        succeeded = await randomize()
+        break
+      case 'partner-primary':
+        applyRecoveryInputs(operation)
+        cards.value = [operation.primary]
+        choices.value = []
+        succeeded = await randomizePartnerForPrimary()
+        break
+      case 'commander-for-background':
+        applyRecoveryInputs(operation)
+        cards.value = [operation.background]
+        choices.value = []
+        succeeded = await randomizeCommanderForBackground()
+        break
+      case 'partner-choice':
+        applyRecoveryInputs(operation)
+        cards.value = []
+        choices.value = operation.choices.map((choice) => ({
+          id: choice.id,
+          cards: choice.cards.map((card) => ({ ...card })),
+        }))
+        succeeded = await randomizePartnerForChoice(operation.choiceIndex)
+        break
+      case 'storage': {
+        const replayed = await replayStorageRecovery(
+          operation.baseline,
+          operation.affectedTargets,
+          async () => {
+            storageRecoveryReplayLockHeld = true
+            try {
+              return await replayStorageOperation(operation)
+            } finally {
+              storageRecoveryReplayLockHeld = false
+            }
+          }
+        )
+        if (!replayed.ok) {
+          const message =
+            replayed.reason === 'conflict'
+              ? 'Storage changed since this operation failed. Review the current data and start a fresh operation.'
+              : 'Storage could not be verified or coordinated, so this operation was not retried.'
+          persistenceNotice.value = message
+          setError(
+            new StorageError('write-failed', message, {
+              metadata: { recoveryFailure: replayed.reason },
+              originalError: replayed.error,
+            }),
+            null
+          )
+          return false
+        }
+        succeeded = replayed.value
+        break
+      }
+    }
+    return succeeded ? clearError() : false
+  }
+
+  const clearCacheAndRetry = async () => {
+    if (!lastError.value) return false
+    const cleared = await clearCache()
+    if (!cleared.ok) {
+      setError(
+        new StorageError(
+          cleared.kind === 'quota' ? 'quota-exceeded' : 'write-failed',
+          'The response cache could not be cleared before retrying.',
+          { originalError: cleared.error }
+        )
+      )
+      return false
+    }
+    return retryLastOperation()
+  }
+
+  const resetState = async () => {
+    if (!(await clearNetworkCache())) return false
+    if (!(await clearError())) return false
+    errorMessage.value = ''
+    showingCachedData.value = false
+    cards.value = []
+    choices.value = []
+    sparkPalette.value = null
+    resultProvenance.value = null
+    return true
   }
 
   const cancelActiveRequest = () => {
@@ -880,13 +1392,15 @@ export const useRandomanderStore = defineStore('randomander', () => {
     choices.value = []
     sparkPalette.value = null
     resultProvenance.value = null
+    showingCachedData.value = false
     errorMessage.value = ''
   }
 
   const getEdhrecMeta = async (
     slug: string,
     signal: AbortSignal,
-    workflow?: ActiveDrawWorkflow
+    workflow?: ActiveDrawWorkflow,
+    operationId?: string
   ) => {
     if (!slug) {
       throw new RuntimeDataError(
@@ -897,7 +1411,6 @@ export const useRandomanderStore = defineStore('randomander', () => {
     }
     const cached = metaCache.get(slug)
     if (cached) return cached
-    workflow?.consumeCalls()
     if (!AUTOMATED_EDHREC_METADATA_ENABLED) {
       throw new Error('Automated EDHREC metadata is disabled in this build.')
     }
@@ -905,7 +1418,9 @@ export const useRandomanderStore = defineStore('randomander', () => {
     const meta = await fetchCommanderMeta(
       slug,
       signal,
-      workflow?.config.cacheOptions ?? cacheOptions.value
+      workflow?.config.cacheOptions ?? cacheOptions.value,
+      workflow?.consumeCalls,
+      workflow?.id ?? operationId
     )
     metaCache.set(slug, meta)
     return meta
@@ -961,10 +1476,19 @@ export const useRandomanderStore = defineStore('randomander', () => {
     )
 
     while (true) {
-      workflow.consumeCalls(useRankedRandom ? 2 : 1)
       const card = useRankedRandom
-        ? await fetchRankedRandomCard(constrainedQuery, workflow.signal)
-        : await fetchRandomCard(constrainedQuery, workflow.signal)
+        ? await fetchRankedRandomCard(
+            constrainedQuery,
+            workflow.signal,
+            workflow.consumeCalls,
+            workflow.id
+          )
+        : await fetchRandomCard(
+            constrainedQuery,
+            workflow.signal,
+            workflow.consumeCalls,
+            workflow.id
+          )
       if (
         !colorFilter.matchesCandidate(card, palette) ||
         !extraFilter(card)
@@ -993,11 +1517,14 @@ export const useRandomanderStore = defineStore('randomander', () => {
           'Unable to find a named partner for this commander.'
         )
       }
-      workflow.consumeCalls()
+      let usedStaleCache = false
       const partner = await fetchCardByExactName(
         partnerName,
         workflow.signal,
-        config.cacheOptions
+        config.cacheOptions,
+        () => { usedStaleCache = true },
+        workflow.consumeCalls,
+        workflow.id
       )
       if (!(await passesDeckLimit(partner, workflow))) {
         throw new CandidateMismatchError(
@@ -1016,6 +1543,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
           `That partner pair does not match ${pairColorFilter.ui.summary}.`
         )
       }
+      if (usedStaleCache) workflowsUsingStaleCache.add(workflow)
       return partner
     }
     if (partnerKind === 'choose_background') {
@@ -1147,6 +1675,9 @@ export const useRandomanderStore = defineStore('randomander', () => {
         persistenceNotice.value = 'Changes are saved to this browser again.'
       }
       if (result.partitions.length > 0) persistenceError.value = ''
+      if (result.partitions.length > 0) {
+        persistenceNotice.value = 'Changes are saved to this browser.'
+      }
       return
     }
     persistenceNotice.value = ''
@@ -1224,31 +1755,49 @@ export const useRandomanderStore = defineStore('randomander', () => {
     getState: createPersistedPayload,
     onRemotePartition: applyRemotePersistencePartition,
     onFlush: handlePersistenceFlush,
+    onPending: () => {
+      persistenceNotice.value = 'Saving changes to this browser…'
+    },
   })
 
-  const persistCurrentState = (
+  const persistCurrentState = async (
     partitions: readonly PersistedPartition[] = PERSISTED_PARTITIONS
-  ) => {
+  ): Promise<boolean> => {
     const coordinator = persistenceCoordinator
     if (!coordinator) return false
     coordinator.schedule(partitions)
-    let result = coordinator.flush()
+    let result = storageRecoveryReplayLockHeld
+      ? coordinator.flushWhileLocked()
+      : await coordinator.flush()
     if (!result.ok && result.kind === 'quota') {
-      clearCache()
-      result = coordinator.retry()
+      const cacheResult = storageRecoveryReplayLockHeld
+        ? clearCacheWhileLocked()
+        : await clearCache()
+      if (!cacheResult.ok) {
+        persistenceError.value = persistenceFailureMessage(cacheResult.kind)
+        return false
+      }
+      result = storageRecoveryReplayLockHeld
+        ? coordinator.flushWhileLocked()
+        : await coordinator.retry()
     }
     return result.ok
   }
 
-  if (loadedPersistence.needsMigration) {
-    let migrationResult = persistenceCoordinator.flush()
-    if (!migrationResult.ok && migrationResult.kind === 'quota') {
-      clearCache()
-      migrationResult = persistenceCoordinator.retry()
+  const persistRollback = (partitions: readonly PersistedPartition[]) => {
+    persistenceCoordinator?.schedule(partitions)
+    if (!storageRecoveryReplayLockHeld) return
+    const result = persistenceCoordinator?.flushWhileLocked()
+    if (result && !result.ok) {
+      persistenceError.value = persistenceFailureMessage(result.kind)
     }
   }
 
-  const retryPersistence = () =>
+  if (loadedPersistence.needsMigration) {
+    void persistCurrentState()
+  }
+
+  const retryPersistence = async () =>
     pendingDurabilityAction
       ? pendingDurabilityAction()
       : persistCurrentState()
@@ -1256,17 +1805,29 @@ export const useRandomanderStore = defineStore('randomander', () => {
     persistenceNotice.value = ''
   }
 
-  const addHistory = (record: PullRecord) => {
-    withPersistenceWatchSuppressed(() => {
-      history.value = prependHistoryRecord(history.value, record, MAX_HISTORY)
-    })
-    persistCurrentState(['history'])
+  const addHistory = async (record: PullRecord) => {
+    const snapshot = snapshotPullRecord(record)
+    return runStorageMutation(
+      'add-history',
+      { record: snapshot },
+      [CACHE_KEY, PERSISTED_PARTITION_KEYS.history],
+      'Randomander could not save this pull to History.',
+      async () => {
+        if (history.value.some((entry) => entry.id === snapshot.id)) {
+          return persistCurrentState(['history'])
+        }
+        withPersistenceWatchSuppressed(() => {
+          history.value = prependHistoryRecord(history.value, snapshot, MAX_HISTORY)
+        })
+        return persistCurrentState(['history'])
+      }
+    )
   }
 
-  const saveRecord = (
+  const saveRecord = async (
     record: PullRecord,
     saveOptions: SaveRecordOptions = {}
-  ) => {
+  ): Promise<boolean> => {
     const snapshot = snapshotPullRecord(record)
     const fingerprint = getRecordFingerprint(snapshot)
     if (!fingerprint) return false
@@ -1277,23 +1838,31 @@ export const useRandomanderStore = defineStore('randomander', () => {
     if (saved.value.length >= MAX_SAVED && !saveOptions.replaceOldest) {
       return false
     }
-    const previousSaved = saved.value
-    withPersistenceWatchSuppressed(() => {
-      saved.value = saveOptions.replaceOldest
-        ? [snapshot, ...saved.value].slice(0, MAX_SAVED)
-        : [snapshot, ...saved.value]
-    })
-    if (!persistCurrentState(['saved'])) {
-      withPersistenceWatchSuppressed(() => {
-        saved.value = previousSaved
-      })
-      persistenceCoordinator?.schedule(['saved'])
-      return false
-    }
-    return true
+    return runStorageMutation(
+      'save-record',
+      { record: snapshot, saveOptions },
+      [CACHE_KEY, PERSISTED_PARTITION_KEYS.saved],
+      'Randomander could not save this pull to Saved.',
+      async () => {
+        const previousSaved = saved.value
+        withPersistenceWatchSuppressed(() => {
+          saved.value = saveOptions.replaceOldest
+            ? [snapshot, ...saved.value].slice(0, MAX_SAVED)
+            : [snapshot, ...saved.value]
+        })
+        if (!(await persistCurrentState(['saved']))) {
+          withPersistenceWatchSuppressed(() => {
+            saved.value = previousSaved
+          })
+          persistRollback(['saved'])
+          return false
+        }
+        return true
+      }
+    )
   }
 
-  const saveCurrent = (saveOptions: SaveRecordOptions = {}) => {
+  const saveCurrent = async (saveOptions: SaveRecordOptions = {}) => {
     if (!hasResults.value || isCurrentSaved.value) return false
     const provenance =
       resultProvenance.value ?? provenanceFromConfig(captureRequestConfig())
@@ -1326,6 +1895,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
         }),
       })
       errorMessage.value = ''
+      showingCachedData.value = false
       isLoading.value = false
     } finally {
       suppressQueryInvalidation = false
@@ -1334,60 +1904,129 @@ export const useRandomanderStore = defineStore('randomander', () => {
     activePanel.value = null
   }
 
-  const removeSaved = (id: string) => {
+  const removeSaved = async (id: string) => {
     const nextSaved = saved.value.filter((record) => record.id !== id)
     if (nextSaved.length === saved.value.length) return false
-    const previousSaved = saved.value
-    withPersistenceWatchSuppressed(() => {
-      saved.value = nextSaved
-    })
-    if (!persistCurrentState(['saved'])) {
-      withPersistenceWatchSuppressed(() => {
-        saved.value = previousSaved
-      })
-      persistenceCoordinator?.schedule(['saved'])
-      return false
-    }
-    return true
+    return runStorageMutation(
+      'remove-saved',
+      { id },
+      [CACHE_KEY, PERSISTED_PARTITION_KEYS.saved],
+      'Randomander could not remove this pull from Saved.',
+      async () => {
+        const previousSaved = saved.value
+        withPersistenceWatchSuppressed(() => {
+          saved.value = nextSaved
+        })
+        if (!(await persistCurrentState(['saved']))) {
+          withPersistenceWatchSuppressed(() => {
+            saved.value = previousSaved
+          })
+          persistRollback(['saved'])
+          return false
+        }
+        return true
+      }
+    )
   }
 
-  const clearHistory = () => {
-    if (history.value.length === 0) return false
-    const previousHistory = history.value
-    withPersistenceWatchSuppressed(() => {
-      history.value = []
-    })
-    if (!persistCurrentState(['history'])) {
-      withPersistenceWatchSuppressed(() => {
-        history.value = previousHistory
-      })
-      persistenceCoordinator?.schedule(['history'])
-      return false
-    }
-    return true
+  const clearHistoryWithRecovery = async (allowEmpty: boolean) => {
+    if (!allowEmpty && history.value.length === 0) return false
+    return runStorageMutation(
+      'clear-history',
+      null,
+      [CACHE_KEY, PERSISTED_PARTITION_KEYS.history],
+      'Randomander could not clear History.',
+      async () => {
+        const previousHistory = history.value
+        withPersistenceWatchSuppressed(() => {
+          history.value = []
+        })
+        if (!(await persistCurrentState(['history']))) {
+          withPersistenceWatchSuppressed(() => {
+            history.value = previousHistory
+          })
+          persistRollback(['history'])
+          return false
+        }
+        return true
+      }
+    )
   }
 
-  const clearSaved = () => {
-    if (saved.value.length === 0) return false
-    const previousSaved = saved.value
-    withPersistenceWatchSuppressed(() => {
-      saved.value = []
-    })
-    if (!persistCurrentState(['saved'])) {
-      withPersistenceWatchSuppressed(() => {
-        saved.value = previousSaved
-      })
-      persistenceCoordinator?.schedule(['saved'])
-      return false
+  const clearHistory = () => clearHistoryWithRecovery(false)
+
+  const clearSavedWithRecovery = async (allowEmpty: boolean) => {
+    if (!allowEmpty && saved.value.length === 0) return false
+    return runStorageMutation(
+      'clear-saved',
+      null,
+      [CACHE_KEY, PERSISTED_PARTITION_KEYS.saved],
+      'Randomander could not clear Saved.',
+      async () => {
+        const previousSaved = saved.value
+        withPersistenceWatchSuppressed(() => {
+          saved.value = []
+        })
+        if (!(await persistCurrentState(['saved']))) {
+          withPersistenceWatchSuppressed(() => {
+            saved.value = previousSaved
+          })
+          persistRollback(['saved'])
+          return false
+        }
+        return true
+      }
+    )
+  }
+
+  const clearSaved = () => clearSavedWithRecovery(false)
+
+  const replayStorageOperation = async (
+    operation: StorageRecoveryOperation
+  ): Promise<boolean> => {
+    switch (operation.operation) {
+      case 'add-history':
+        return operation.input && 'record' in operation.input
+          ? addHistory(operation.input.record)
+          : false
+      case 'save-record':
+        if (!operation.input || !('saveOptions' in operation.input)) {
+          return false
+        }
+        {
+          const { record, saveOptions } = operation.input
+          return saved.value.some(
+            (savedRecord) =>
+              getRecordFingerprint(savedRecord) ===
+              getRecordFingerprint(record)
+          )
+            ? true
+            : saveRecord(record, saveOptions)
+        }
+      case 'remove-saved':
+        if (!operation.input || !('id' in operation.input)) return false
+        {
+          const { id } = operation.input
+          return saved.value.every((record) => record.id !== id)
+            ? true
+            : removeSaved(id)
+        }
+      case 'clear-history':
+        return clearHistoryWithRecovery(true)
+      case 'clear-saved':
+        return clearSavedWithRecovery(true)
+      case 'clear-network-cache':
+        return clearNetworkCache()
+      case 'clear-all-local-data':
+        return clearAllLocalData()
     }
-    return true
   }
 
   const resetOptions = () => {
     Object.assign(options, defaultOptions)
   }
 
-  const commitWorkflowResult = (
+  const commitWorkflowResult = async (
     workflow: ActiveDrawWorkflow,
     result: {
       cards: ScryfallCard[]
@@ -1398,15 +2037,16 @@ export const useRandomanderStore = defineStore('randomander', () => {
     assertCurrentWorkflow(workflow)
     const provenance = provenanceFromConfig(workflow.config)
     resultProvenance.value = provenance
+    showingCachedData.value = workflowsUsingStaleCache.has(workflow)
     cards.value = result.choices ? [] : result.cards
     choices.value = result.choices ?? []
     sparkPalette.value = result.sparkPalette ?? null
-    addHistory(buildRecord(result.cards, result.choices, provenance))
+    await addHistory(buildRecord(result.cards, result.choices, provenance))
   }
 
   const randomize = async () => {
     const workflow = beginWorkflow()
-    if (!workflow) return
+    if (!workflow) return false
     const config = workflow.config
     const nextCards: ScryfallCard[] = []
     try {
@@ -1437,11 +2077,11 @@ export const useRandomanderStore = defineStore('randomander', () => {
             nextChoices.push({ id: createId(), cards: [card] })
           }
         }
-        commitWorkflowResult(workflow, { cards: [], choices: nextChoices })
+        await commitWorkflowResult(workflow, { cards: [], choices: nextChoices })
       } else if (config.mode === 'partner') {
         const pair = await fetchPartnerPair(workflow)
         nextCards.push(...pair)
-        commitWorkflowResult(workflow, { cards: nextCards })
+        await commitWorkflowResult(workflow, { cards: nextCards })
       } else if (config.mode === 'commander') {
         const card = await fetchCardMatchingFilters(
           workflow,
@@ -1452,7 +2092,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
           }
         )
         nextCards.push(card)
-        commitWorkflowResult(workflow, { cards: nextCards })
+        await commitWorkflowResult(workflow, { cards: nextCards })
       } else {
         const nextSparkPalette = config.colorFilter.pickSparkPalette()
         const seenIds = new Set<string>()
@@ -1476,18 +2116,20 @@ export const useRandomanderStore = defineStore('randomander', () => {
         } while (
           !config.colorFilter.matchesResult(nextCards, nextSparkPalette)
         )
-        commitWorkflowResult(workflow, {
+        await commitWorkflowResult(workflow, {
           cards: nextCards,
           sparkPalette: nextSparkPalette ? [...nextSparkPalette] : null,
         })
       }
       await nextTick()
+      return true
     } catch (error) {
       handleWorkflowError(
         error,
         workflow,
         'Unable to fetch a random card.'
       )
+      return false
     } finally {
       finishWorkflow(workflow)
     }
@@ -1495,9 +2137,14 @@ export const useRandomanderStore = defineStore('randomander', () => {
 
   const randomizePartnerForPrimary = async () => {
     const primary = primaryCard.value
-    if (!primary) return
-    const workflow = beginWorkflow()
-    if (!workflow) return
+    if (!primary) return false
+    const workflow = beginWorkflow((config) => ({
+      kind: 'partner-primary',
+      mode: config.mode,
+      options: cloneRequestOptions(config.options),
+      primary,
+    }))
+    if (!workflow) return false
     try {
       const partner = await fetchPartnerForCard(primary, workflow)
       if (!partner) {
@@ -1509,9 +2156,12 @@ export const useRandomanderStore = defineStore('randomander', () => {
       choices.value = []
       sparkPalette.value = null
       resultProvenance.value = provenance
-      addHistory(buildRecord(cards.value, undefined, provenance))
+      showingCachedData.value = workflowsUsingStaleCache.has(workflow)
+      await addHistory(buildRecord(cards.value, undefined, provenance))
+      return true
     } catch (error) {
       handleWorkflowError(error, workflow, 'Unable to fetch a partner.')
+      return false
     } finally {
       finishWorkflow(workflow)
     }
@@ -1520,9 +2170,19 @@ export const useRandomanderStore = defineStore('randomander', () => {
   const randomizePartnerForChoice = async (index: number) => {
     const choice = choices.value[index]
     const primary = choice?.cards[0]
-    if (!primary) return
-    const workflow = beginWorkflow()
-    if (!workflow) return
+    if (!primary) return false
+    const recoveryChoices = choices.value.map((currentChoice) => ({
+      id: currentChoice.id,
+      cards: currentChoice.cards.map((card) => ({ ...card })),
+    }))
+    const workflow = beginWorkflow((config) => ({
+      kind: 'partner-choice',
+      mode: config.mode,
+      options: cloneRequestOptions(config.options),
+      choiceIndex: index,
+      choices: recoveryChoices,
+    }))
+    if (!workflow) return false
     try {
       const primaryIsBackground = isBackgroundCard(primary)
       const companion = primaryIsBackground
@@ -1548,9 +2208,12 @@ export const useRandomanderStore = defineStore('randomander', () => {
       }
       const provenance = provenanceFromConfig(workflow.config)
       resultProvenance.value = provenance
-      addHistory(buildRecord([], choices.value, provenance))
+      showingCachedData.value = showingCachedData.value || workflowsUsingStaleCache.has(workflow)
+      await addHistory(buildRecord([], choices.value, provenance))
+      return true
     } catch (error) {
       handleWorkflowError(error, workflow, 'Unable to fetch a partner.')
+      return false
     } finally {
       finishWorkflow(workflow)
     }
@@ -1558,9 +2221,14 @@ export const useRandomanderStore = defineStore('randomander', () => {
 
   const randomizeCommanderForBackground = async () => {
     const background = primaryCard.value
-    if (!isBackgroundCard(background)) return
-    const workflow = beginWorkflow()
-    if (!workflow) return
+    if (!isBackgroundCard(background)) return false
+    const workflow = beginWorkflow((config) => ({
+      kind: 'commander-for-background',
+      mode: config.mode,
+      options: cloneRequestOptions(config.options),
+      background,
+    }))
+    if (!workflow) return false
     try {
       const commander = await fetchCommanderForBackground(background, workflow)
       assertCurrentWorkflow(workflow)
@@ -1569,9 +2237,12 @@ export const useRandomanderStore = defineStore('randomander', () => {
       choices.value = []
       sparkPalette.value = null
       resultProvenance.value = provenance
-      addHistory(buildRecord(cards.value, undefined, provenance))
+      showingCachedData.value = false
+      await addHistory(buildRecord(cards.value, undefined, provenance))
+      return true
     } catch (error) {
       handleWorkflowError(error, workflow, 'Unable to fetch a commander.')
+      return false
     } finally {
       finishWorkflow(workflow)
     }
@@ -1627,6 +2298,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
 
     const requestId = tagRequestId.value + 1
     tagRequestId.value = requestId
+    const operationId = createId()
     const current = new AbortController()
     tagController.value?.abort()
     tagController.value = current
@@ -1645,7 +2317,12 @@ export const useRandomanderStore = defineStore('randomander', () => {
           let lastError: unknown = null
           for (const candidate of candidates) {
             try {
-              meta = await getEdhrecMeta(candidate, current.signal)
+              meta = await getEdhrecMeta(
+                candidate,
+                current.signal,
+                undefined,
+                operationId
+              )
               break
             } catch (error) {
               if (error instanceof Error && error.name === 'AbortError') {
@@ -1743,22 +2420,31 @@ export const useRandomanderStore = defineStore('randomander', () => {
     }
   }
 
-  const clearNetworkCache = () => {
-    const result = removeCache()
-    if (result.ok) {
-      clearMetadataMemory()
-      if (pendingDurabilityAction === clearNetworkCache) {
-        pendingDurabilityAction = null
-        persistenceError.value = ''
+  const clearNetworkCache = async () => {
+    return runStorageMutation(
+      'clear-network-cache',
+      null,
+      [CACHE_KEY],
+      'Randomander could not clear the response cache.',
+      () => {
+        const result = removeCacheWhileLocked()
+        if (result.ok) {
+          clearMetadataMemory()
+          if (pendingDurabilityAction === clearNetworkCache) {
+            pendingDurabilityAction = null
+            persistenceError.value = ''
+          }
+          persistenceNotice.value =
+            'Cached responses and loaded metadata were cleared.'
+          return true
+        }
+        pendingDurabilityAction = clearNetworkCache
+        persistenceNotice.value = ''
+        persistenceError.value =
+          `Browser storage could not clear the persistent response cache. ${persistenceFailureMessage(result.kind)}`
+        return false
       }
-      persistenceNotice.value = 'Cached responses and loaded metadata were cleared.'
-      return true
-    }
-    pendingDurabilityAction = clearNetworkCache
-    persistenceNotice.value = ''
-    persistenceError.value =
-      `Browser storage could not clear the persistent response cache. ${persistenceFailureMessage(result.kind)}`
-    return false
+    )
   }
 
   const applyClearedLocalState = () => {
@@ -1796,40 +2482,52 @@ export const useRandomanderStore = defineStore('randomander', () => {
     }
   }
 
-  const clearAllLocalData = () => {
-    const cacheResult = removeCache()
-    if (!cacheResult.ok) {
-      pendingDurabilityAction = clearAllLocalData
-      persistenceNotice.value = ''
-      persistenceError.value =
-        `Local data was left unchanged because the response cache could not be cleared. ${persistenceFailureMessage(cacheResult.kind)}`
-      return false
-    }
+  const clearAllLocalData = async () => {
+    return runStorageMutation(
+      'clear-all-local-data',
+      null,
+      [
+        CACHE_KEY,
+        LEGACY_PERSISTED_STATE_KEY,
+        ...Object.values(PERSISTED_PARTITION_KEYS),
+      ],
+      'Randomander could not clear all local data.',
+      () => {
+        const cacheResult = removeCacheWhileLocked()
+        if (!cacheResult.ok) {
+          pendingDurabilityAction = clearAllLocalData
+          persistenceNotice.value = ''
+          persistenceError.value =
+            `Local data was left unchanged because the response cache could not be cleared. ${persistenceFailureMessage(cacheResult.kind)}`
+          return false
+        }
 
-    const stateResult = persistenceCoordinator?.clear() ?? {
-      ok: false as const,
-      kind: 'unavailable' as const,
-      error: new Error('Browser persistence is unavailable.'),
-    }
-    if (!stateResult.ok) {
-      pendingDurabilityAction = clearAllLocalData
-      persistenceNotice.value = ''
-      persistenceError.value =
-        `Cached responses were cleared, but settings, History, and Saved pulls remain because browser storage could not clear them. ${persistenceFailureMessage(stateResult.kind)}`
-      return false
-    }
+        const stateResult = persistenceCoordinator?.clearWhileLocked() ?? {
+          ok: false as const,
+          kind: 'unavailable' as const,
+          error: new Error('Browser persistence is unavailable.'),
+        }
+        if (!stateResult.ok) {
+          pendingDurabilityAction = clearAllLocalData
+          persistenceNotice.value = ''
+          persistenceError.value =
+            `Cached responses were cleared, but settings, History, and Saved pulls remain because browser storage could not clear them. ${persistenceFailureMessage(stateResult.kind)}`
+          return false
+        }
 
-    pendingDurabilityAction = null
-    clearMetadataMemory()
-    suppressPersistenceWatch = true
-    applyClearedLocalState()
-    void nextTick(() => {
-      suppressPersistenceWatch = false
-    })
-    persistenceError.value = ''
-    persistenceNotice.value =
-      'All local Randomander data was cleared from this browser.'
-    return true
+        pendingDurabilityAction = null
+        clearMetadataMemory()
+        suppressPersistenceWatch = true
+        applyClearedLocalState()
+        void nextTick(() => {
+          suppressPersistenceWatch = false
+        })
+        persistenceError.value = ''
+        persistenceNotice.value =
+          'All local Randomander data was cleared from this browser.'
+        return true
+      }
+    )
   }
 
   const applyPerformancePreset = (preset: 'standard' | 'low-power') => {
@@ -1982,6 +2680,11 @@ export const useRandomanderStore = defineStore('randomander', () => {
     sparkPalette,
     isLoading,
     errorMessage,
+    showingCachedData,
+    lastError,
+    recoveryReady,
+    lastRecoveryOperation,
+    errorHistory,
     persistenceError,
     persistenceNotice,
     metadataStateLookup,
@@ -2029,6 +2732,11 @@ export const useRandomanderStore = defineStore('randomander', () => {
     isRecordSaved,
     randomize,
     cancelActiveRequest,
+    setError,
+    clearError,
+    retryLastOperation,
+    clearCacheAndRetry,
+    resetState,
     randomizePartnerForPrimary,
     randomizePartnerForChoice,
     addHistory,

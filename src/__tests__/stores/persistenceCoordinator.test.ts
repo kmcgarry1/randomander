@@ -23,6 +23,7 @@ import {
   loadPersistedState,
   type PersistenceStorageAdapter,
 } from '../../stores/persistenceCoordinator'
+import { withStorageLock } from '../../lib/storageCoordination'
 
 const createState = (
   theme: PersistedStateV2['theme'] = 'system'
@@ -103,6 +104,7 @@ describe('partitioned persistence coordinator', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllGlobals()
   })
 
   it('loads legacy v2 data and marks it for one-time partition migration', () => {
@@ -120,7 +122,7 @@ describe('partitioned persistence coordinator', () => {
     expect(loaded.envelopes.preferences.value.theme).toBe('dark')
   })
 
-  it('writes every migration partition before removing legacy v2', () => {
+  it('writes every migration partition before removing legacy v2', async () => {
     const memory = createMemoryStorage()
     memory.values.set(LEGACY_PERSISTED_STATE_KEY, {
       ...createState('dark'),
@@ -141,7 +143,7 @@ describe('partitioned persistence coordinator', () => {
     // A preferences edit while migration is pending must not narrow the
     // migration batch or delete the only complete v2 recovery copy early.
     coordinator.schedule(['preferences'])
-    expect(coordinator.flush().ok).toBe(true)
+    expect((await coordinator.flush()).ok).toBe(true)
 
     expect(memory.values.has(PERSISTED_PARTITION_KEYS.preferences)).toBe(true)
     expect(memory.values.has(PERSISTED_PARTITION_KEYS.history)).toBe(true)
@@ -164,7 +166,7 @@ describe('partitioned persistence coordinator', () => {
     ).toBe(false)
   })
 
-  it('debounces and writes only the scheduled durable partition', () => {
+  it('writes scheduled partitions using coordinated storage', async () => {
     const memory = createMemoryStorage()
     const loaded = loadPersistedState(memory.storage)
     let state = createState('light')
@@ -174,16 +176,13 @@ describe('partitioned persistence coordinator', () => {
       getState: () => state,
       onRemotePartition: vi.fn(),
       storage: memory.storage,
-      debounceMs: 150,
+      debounceMs: 0,
       visibilitySource: null,
       storageEventSource: null,
     })
 
     coordinator.schedule(['preferences'])
-    vi.advanceTimersByTime(149)
-    expect(memory.values.size).toBe(0)
-
-    vi.advanceTimersByTime(1)
+    expect((await coordinator.flush()).ok).toBe(true)
     expect([...memory.values.keys()]).toEqual([
       PERSISTED_PARTITION_KEYS.preferences,
     ])
@@ -195,7 +194,7 @@ describe('partitioned persistence coordinator', () => {
 
     state = createState('dark')
     coordinator.schedule(['history'])
-    coordinator.flush()
+    await coordinator.flush()
     const preferences = decodePartitionEnvelope(
       memory.values.get(PERSISTED_PARTITION_KEYS.preferences),
       'preferences'
@@ -203,7 +202,7 @@ describe('partitioned persistence coordinator', () => {
     expect(preferences.ok && preferences.envelope.value.theme).toBe('light')
   })
 
-  it('flushes pending changes when the document becomes hidden', () => {
+  it('flushes pending changes when the document becomes hidden', async () => {
     const memory = createMemoryStorage()
     const visibility = new VisibilityTarget()
     const coordinator = createPersistenceCoordinator({
@@ -220,10 +219,12 @@ describe('partitioned persistence coordinator', () => {
     coordinator.schedule(['preferences'])
     expect(memory.values.size).toBe(0)
     visibility.setHidden()
+    await Promise.resolve()
+    await Promise.resolve()
     expect(memory.values.has(PERSISTED_PARTITION_KEYS.preferences)).toBe(true)
   })
 
-  it('converges concurrent settings, Saved, and clear-all tab changes', () => {
+  it('converges concurrent settings, Saved, and clear-all tab changes', async () => {
     const memory = createMemoryStorage()
     const loadedA = loadPersistedState(memory.storage)
     const loadedB = loadPersistedState(memory.storage)
@@ -260,10 +261,10 @@ describe('partitioned persistence coordinator', () => {
     })
 
     coordinatorA.schedule(['preferences'])
-    coordinatorA.flush()
+    await coordinatorA.flush()
     const writeA = memory.values.get(PERSISTED_PARTITION_KEYS.preferences)
     coordinatorB.schedule(['preferences'])
-    coordinatorB.flush()
+    await coordinatorB.flush()
     const writeB = memory.values.get(PERSISTED_PARTITION_KEYS.preferences)
 
     eventsA.dispatchEvent(
@@ -278,6 +279,7 @@ describe('partitioned persistence coordinator', () => {
         newValue: JSON.stringify(writeA),
       })
     )
+    await coordinatorA.flush()
 
     expect(stateA.theme).toBe('dark')
     expect(remoteA).toHaveBeenCalledTimes(1)
@@ -293,7 +295,7 @@ describe('partitioned persistence coordinator', () => {
 
     stateB.saved = [createRecord('remote-saved')]
     coordinatorB.schedule(['saved'])
-    coordinatorB.flush()
+    await coordinatorB.flush()
     eventsA.dispatchEvent(
       new StorageEvent('storage', {
         key: PERSISTED_PARTITION_KEYS.saved,
@@ -302,20 +304,22 @@ describe('partitioned persistence coordinator', () => {
         ),
       })
     )
+    await coordinatorA.flush()
     expect(stateA.saved.map((record) => record.id)).toEqual(['remote-saved'])
 
-    expect(coordinatorB.clear().ok).toBe(true)
+    expect((await coordinatorB.clear()).ok).toBe(true)
     Object.values(PERSISTED_PARTITION_KEYS).forEach((key) => {
       eventsA.dispatchEvent(
         new StorageEvent('storage', { key, newValue: null })
       )
     })
+    await coordinatorA.flush()
     expect(stateA.theme).toBe('system')
     expect(stateA.history).toEqual([])
     expect(stateA.saved).toEqual([])
   })
 
-  it('rolls partition removals back when clear-all cannot remove every key', () => {
+  it('rolls partition removals back when clear-all cannot remove every key', async () => {
     const memory = createMemoryStorage()
     const coordinator = createPersistenceCoordinator({
       writerId: 'tab-a',
@@ -327,15 +331,74 @@ describe('partitioned persistence coordinator', () => {
       storageEventSource: null,
     })
     coordinator.schedule()
-    expect(coordinator.flush().ok).toBe(true)
+    expect((await coordinator.flush()).ok).toBe(true)
     memory.failRemoval(LEGACY_PERSISTED_STATE_KEY)
 
-    expect(coordinator.clear()).toMatchObject({
+    expect(await coordinator.clear()).toMatchObject({
       ok: false,
       kind: 'security',
     })
     expect(memory.values.has(PERSISTED_PARTITION_KEYS.preferences)).toBe(true)
     expect(memory.values.has(PERSISTED_PARTITION_KEYS.history)).toBe(true)
     expect(memory.values.has(PERSISTED_PARTITION_KEYS.saved)).toBe(true)
+  })
+
+  it('fails closed when cross-tab coordination is unavailable', async () => {
+    vi.stubGlobal('navigator', {})
+    const memory = createMemoryStorage()
+    const loaded = loadPersistedState(memory.storage)
+    const coordinator = createPersistenceCoordinator({
+      writerId: 'tab-a',
+      initial: loaded,
+      getState: () => createState('dark'),
+      onRemotePartition: vi.fn(),
+      storage: memory.storage,
+      visibilitySource: null,
+      storageEventSource: null,
+    })
+
+    coordinator.schedule(['preferences'])
+    await expect(coordinator.flush()).resolves.toMatchObject({
+      ok: false,
+      kind: 'unavailable',
+    })
+    expect(memory.values.size).toBe(0)
+  })
+
+  it('does not write while a storage recovery transaction owns the shared lock', async () => {
+    const memory = createMemoryStorage()
+    const loaded = loadPersistedState(memory.storage)
+    const coordinator = createPersistenceCoordinator({
+      writerId: 'tab-a',
+      initial: loaded,
+      getState: () => createState('dark'),
+      onRemotePartition: vi.fn(),
+      storage: memory.storage,
+      visibilitySource: null,
+      storageEventSource: null,
+    })
+    let release: (() => void) | undefined
+    let acquired: (() => void) | undefined
+    const acquiredLock = new Promise<void>((resolve) => {
+      acquired = resolve
+    })
+    const releaseLock = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const recovery = withStorageLock(async () => {
+      acquired?.()
+      await releaseLock
+    })
+    await acquiredLock
+
+    coordinator.schedule(['preferences'])
+    const pendingWrite = coordinator.flush()
+    await Promise.resolve()
+    expect(memory.values.size).toBe(0)
+
+    release?.()
+    await recovery
+    expect((await pendingWrite).ok).toBe(true)
+    expect(memory.values.has(PERSISTED_PARTITION_KEYS.preferences)).toBe(true)
   })
 })

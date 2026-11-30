@@ -1,4 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('response cache budget', () => {
   beforeEach(() => {
@@ -11,7 +15,7 @@ describe('response cache budget', () => {
       '../../lib/cache'
     )
 
-    const result = setCachedValue(
+    const result = await setCachedValue(
       'oversized',
       { body: 'x'.repeat(2_000) },
       60_000,
@@ -24,16 +28,28 @@ describe('response cache budget', () => {
     expect(getCacheSizeBytes()).toBeLessThanOrEqual(250)
   })
 
+  it('keeps cache values in memory but fails closed when storage locking is unavailable', async () => {
+    vi.stubGlobal('navigator', {})
+    const { getCachedValue, setCachedValue } = await import('../../lib/cache')
+
+    await expect(setCachedValue('memory-only', { value: 1 }, 60_000, 10)).resolves.toMatchObject({
+      ok: false,
+      kind: 'unavailable',
+    })
+    expect(getCachedValue('memory-only')).toEqual({ value: 1 })
+    expect(localStorage.getItem('randomander:cache:v1')).toBeNull()
+  })
+
   it('keeps newest entries within both count and byte limits', async () => {
     const { getCachedValue, getCacheSizeBytes, setCachedValue } = await import(
       '../../lib/cache'
     )
 
-    setCachedValue('oldest', { body: 'a'.repeat(80) }, 60_000, 2, 500)
+    await setCachedValue('oldest', { body: 'a'.repeat(80) }, 60_000, 2, 500)
     await new Promise((resolve) => setTimeout(resolve, 1))
-    setCachedValue('middle', { body: 'b'.repeat(80) }, 60_000, 2, 500)
+    await setCachedValue('middle', { body: 'b'.repeat(80) }, 60_000, 2, 500)
     await new Promise((resolve) => setTimeout(resolve, 1))
-    setCachedValue('newest', { body: 'c'.repeat(80) }, 60_000, 2, 500)
+    await setCachedValue('newest', { body: 'c'.repeat(80) }, 60_000, 2, 500)
 
     expect(getCachedValue('oldest')).toBeNull()
     expect(getCachedValue('middle')).toEqual({ body: 'b'.repeat(80) })
@@ -71,9 +87,9 @@ describe('response cache budget', () => {
     expect(decoded).toMatchObject({
       ok: false,
       error: {
-        name: 'RuntimeDataError',
-        source: 'cache',
-        recoverable: true,
+        name: 'CacheError',
+        type: 'cache',
+        code: 'corrupted',
       },
       value: { entries: {} },
     })
@@ -81,7 +97,7 @@ describe('response cache budget', () => {
 
   it('evicts a cached value that fails its consumer decoder', async () => {
     const { getCachedValue, setCachedValue } = await import('../../lib/cache')
-    setCachedValue('wrong-shape', { unexpected: true }, 60_000, 10)
+    await setCachedValue('wrong-shape', { unexpected: true }, 60_000, 10)
 
     expect(
       getCachedValue('wrong-shape', () => {
@@ -89,6 +105,29 @@ describe('response cache budget', () => {
       })
     ).toBeNull()
     expect(getCachedValue('wrong-shape')).toBeNull()
+  })
+
+  it('logs discarded cache entries with operation and request IDs', async () => {
+    const { getCachedValue, setCachedValue } = await import('../../lib/cache')
+    const { getGlobalErrorLogger } = await import('../../lib/errorLogger')
+    const logger = getGlobalErrorLogger({ enableConsoleLogging: false })
+    await setCachedValue('wrong-shape', { unexpected: true }, 60_000, 10)
+
+    expect(
+      getCachedValue(
+        'wrong-shape',
+        () => {
+          throw new TypeError('invalid fixture')
+        },
+        { operationId: 'draw-operation', requestId: 'draw-attempt' }
+      )
+    ).toBeNull()
+    expect(logger.getBuffer()[0]).toMatchObject({
+      source: 'cache-service',
+      operationId: 'draw-operation',
+      requestId: 'draw-attempt',
+      code: 'corrupted',
+    })
   })
 })
 
@@ -104,7 +143,7 @@ describe('cache - boundary conditions', () => {
     )
 
     // Add a value then get it to populate cache
-    setCachedValue('test', { value: 1 }, 60_000, 10)
+    await setCachedValue('test', { value: 1 }, 60_000, 10)
 
     // Clear and verify empty behavior
     localStorage.clear()
@@ -143,7 +182,9 @@ describe('cache - boundary conditions', () => {
 
     expect(decoded.ok).toBe(false)
     if (!decoded.ok) {
-      expect(decoded.error.name).toBe('RuntimeDataError')
+      expect(decoded.error.name).toBe('CacheError')
+      expect(decoded.error.type).toBe('cache')
+      expect(decoded.error.code).toBe('corrupted')
     }
   })
 
@@ -166,7 +207,7 @@ describe('cache - expiration handling', () => {
     const { getCachedValue, setCachedValue } = await import('../../lib/cache')
     const future = Date.now() + 60_000
 
-    setCachedValue('valid', { data: 'fresh' }, future, 10)
+    await setCachedValue('valid', { data: 'fresh' }, future, 10)
     
     // Retrieve multiple times to verify not expired
     expect(getCachedValue('valid')).toEqual({ data: 'fresh' })
@@ -177,7 +218,7 @@ describe('cache - expiration handling', () => {
     const { getCachedValue, setCachedValue } = await import('../../lib/cache')
     const now = Date.now()
 
-    setCachedValue('fresh', { data: 'new' }, now + 60_000, 10)
+    await setCachedValue('fresh', { data: 'new' }, now + 60_000, 10)
     
     expect(getCachedValue('fresh')).toEqual({ data: 'new' })
   })
@@ -272,7 +313,7 @@ describe('cache - set operation result', () => {
 
   it('returns ok result on successful cache set', async () => {
     const { setCachedValue } = await import('../../lib/cache')
-    const result = setCachedValue('key', { value: 1 }, 60_000, 10)
+    const result = await setCachedValue('key', { value: 1 }, 60_000, 10)
 
     expect(result).toEqual({ ok: true })
   })
@@ -288,11 +329,11 @@ describe('cache - multiple entries and sorting', () => {
     const { getCachedValue, setCachedValue } = await import('../../lib/cache')
 
     // Add entries with delays to ensure different timestamps
-    setCachedValue('a', { order: 1 }, 60_000, 10, 1000)
+    await setCachedValue('a', { order: 1 }, 60_000, 10, 1000)
     await new Promise((resolve) => setTimeout(resolve, 2))
-    setCachedValue('b', { order: 2 }, 60_000, 10, 1000)
+    await setCachedValue('b', { order: 2 }, 60_000, 10, 1000)
     await new Promise((resolve) => setTimeout(resolve, 2))
-    setCachedValue('c', { order: 3 }, 60_000, 10, 1000)
+    await setCachedValue('c', { order: 3 }, 60_000, 10, 1000)
 
     // All should be retrievable
     expect(getCachedValue('a')).toEqual({ order: 1 })
@@ -303,11 +344,11 @@ describe('cache - multiple entries and sorting', () => {
   it('enforces max entries limit', async () => {
     const { getCachedValue, setCachedValue } = await import('../../lib/cache')
 
-    setCachedValue('first', { n: 1 }, 60_000, 2, 10_000)
+    await setCachedValue('first', { n: 1 }, 60_000, 2, 10_000)
     await new Promise((resolve) => setTimeout(resolve, 1))
-    setCachedValue('second', { n: 2 }, 60_000, 2, 10_000)
+    await setCachedValue('second', { n: 2 }, 60_000, 2, 10_000)
     await new Promise((resolve) => setTimeout(resolve, 1))
-    setCachedValue('third', { n: 3 }, 60_000, 2, 10_000)
+    await setCachedValue('third', { n: 3 }, 60_000, 2, 10_000)
 
     // Oldest should be evicted
     expect(getCachedValue('first')).toBeNull()

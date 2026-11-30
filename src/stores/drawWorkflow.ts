@@ -1,7 +1,5 @@
 import { DEFAULT_REQUEST_TIMEOUT_MS } from '../services/http'
 
-// Ranked Scryfall candidates can require two transport calls, so callers reserve
-// two units for them. This keeps the actual workflow-wide request count bounded.
 export const DRAW_WORKFLOW_CALL_BUDGET = 24
 
 // The caller deadline intentionally expires before a single transport timeout,
@@ -47,6 +45,7 @@ export type DrawWorkflowContext<Configuration> = Readonly<{
   callBudget: number
   callsUsed: number
   stopReason: DrawWorkflowStopReason | null
+  reportError: (error: unknown) => void
   consumeCalls: (count?: number) => void
   cancel: (reason: DrawWorkflowStopReason) => void
   finish: () => void
@@ -55,7 +54,8 @@ export type DrawWorkflowContext<Configuration> = Readonly<{
 export const createDrawWorkflowContext = <Configuration>(
   id: string,
   config: Configuration,
-  now = Date.now()
+  now = Date.now(),
+  onError?: (error: unknown, operationId: string) => void
 ): DrawWorkflowContext<Configuration> => {
   const controller = new AbortController()
   const deadlineAt = now + DRAW_WORKFLOW_DEADLINE_MS
@@ -84,6 +84,9 @@ export const createDrawWorkflowContext = <Configuration>(
     },
     get stopReason() {
       return stopReason
+    },
+    reportError(error) {
+      onError?.(error, id)
     },
     consumeCalls(count = 1) {
       if (stopReason === 'timeout' || Date.now() >= deadlineAt) {

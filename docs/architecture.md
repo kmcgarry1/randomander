@@ -153,7 +153,7 @@ Every draw or follow-up pairing creates a new `AbortController` and aborts the p
 
 ### Candidate bounds
 
-Every draw and follow-up uses one frozen request context with a shared 24-call ceiling and ten-second deadline. A ranked candidate reserves two calls because it can require an index lookup and page fetch. This avoids an infinite or multiplicative loop when filters describe an empty or extremely rare pool. A failure remains actionable: the UI tells the user that no matching result was found so filters can be relaxed.
+Every draw and follow-up uses one frozen request context with a shared 24-call ceiling and ten-second deadline. Each actual HTTP attempt counts once, including retries and both requests in a ranked lookup; cache hits do not consume calls. A stale-cache background refresh is a separate operation outside the originating draw's budget. This avoids an infinite or multiplicative loop when filters describe an empty or extremely rare pool. A failure remains actionable: the UI tells the user that no matching result was found so filters can be relaxed.
 
 ### History timing
 
@@ -242,7 +242,7 @@ The public build performs no post-reveal EDHREC request. In the test-only adapte
 - checks the optional persistent cache before a request;
 - sends an abort signal to `fetch`;
 - parses JSON for successful responses;
-- throws a normalized `HttpError` for non-2xx responses;
+- classifies network and response errors, and retries timeouts, connection failures, HTTP 408, and 5xx responses up to three total attempts with 100 ms and 200 ms minimum backoffs;
 - retains `Retry-After` information;
 - writes eligible successful responses to cache.
 
@@ -252,7 +252,7 @@ Keep endpoint-specific schema handling out of this generic layer. Scryfall and E
 
 `src/services/scryfall.ts` owns upstream courtesy and failure policy:
 
-- request starts are globally spaced by at least 150 ms;
+- all request starts, including retries and background refreshes, are globally spaced by at least 150 ms;
 - queued requests can be aborted before starting;
 - HTTP 429 starts an in-memory cooldown of at least 60 seconds or the longer upstream `Retry-After`;
 - ordinary network/CORS `TypeError` failures do not start that cooldown, allowing immediate recovery after connectivity returns;
@@ -289,13 +289,14 @@ Current keys:
 
 `persistenceCoordinator.ts` owns the write and same-origin reconciliation policy:
 
-- preferences are coalesced for 150 ms, while History and Saved mutations flush immediately;
-- pending writes flush when the document becomes hidden;
+- all partition writes and removals use the shared Web Locks storage lock; preference changes are queued immediately, and the UI warns while a write is pending;
+- a hidden document attempts a coordinated flush, but closing the page before asynchronous lock acquisition completes can still interrupt a pending write;
 - each partition has a versioned envelope and logical revision/writer tie-break;
 - storage events reconcile each partition independently, with deterministic last-write-wins behavior for simultaneous same-partition mutations;
 - applying a remote partition suppresses local write watchers, and a remote key removal propagates a clear;
 - valid legacy `randomander:state:v2` data is projected into all three partitions, and the legacy recovery copy is removed only after all three writes succeed;
-- quota failure evicts the disposable response cache before one bounded retry; typed read/write/remove failures remain visible and never claim false durability.
+- quota failure evicts the disposable response cache before one bounded retry; typed read/write/remove failures remain visible and never claim false durability;
+- when Web Locks are unavailable, persistent writes fail closed and surface a warning while in-memory state remains usable.
 
 There is no remote backup or cross-device sync. History and Saved are deduplicated by fingerprints built from mode and sorted card/group identities.
 
@@ -303,7 +304,7 @@ There is no remote backup or cross-device sync. History and Saved are deduplicat
 
 Key: `randomander:cache:v1`
 
-Each versioned entry stores validated response data and an update timestamp. Reads lazily remove expired or malformed entries. Writes prune oldest entries by both count and a 1.5 MB serialized byte ceiling.
+Each versioned entry stores validated response data and an update timestamp. Reads lazily remove expired or malformed entries. Writes prune oldest entries by both count and a 1.5 MB serialized byte ceiling. Persistent cache mutations use the same cross-tab lock as partitioned state writes; when locking is unavailable, the in-memory cache remains usable while persistence reports failure.
 
 Defaults:
 

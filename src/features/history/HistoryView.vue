@@ -115,7 +115,7 @@ const handleSave = async (record: PullRecord) => {
     pendingSave.value = record;
     return;
   }
-  if (store.saveRecord(record)) {
+  if (await store.saveRecord(record)) {
     await announce(`Saved ${getRecordLabel(record)}.`);
   }
 };
@@ -128,7 +128,7 @@ const requestClear = () => {
 
 const confirmClear = async () => {
   const count = clearCount.value;
-  const didClear = store.clearHistory();
+  const didClear = await store.clearHistory();
   clearDialogOpen.value = false;
   if (!didClear) return;
   await announce(`Cleared ${count} history pull${count === 1 ? "" : "s"}.`);
@@ -140,7 +140,7 @@ const confirmCapacitySave = async () => {
   const record = pendingSave.value;
   if (!record) return;
   const replacedLabel = oldestSavedLabel.value;
-  const didSave = store.saveRecord(record, { replaceOldest: true });
+  const didSave = await store.saveRecord(record, { replaceOldest: true });
   pendingSave.value = null;
   if (!didSave) return;
   await announce(

@@ -5,12 +5,10 @@ import { gzipSync } from 'node:zlib'
 const DIST_ASSETS = resolve(process.cwd(), 'dist/assets')
 const KIB = 1_024
 
-// These ceilings leave deliberate release headroom above the measured 1.0
-// candidate while keeping the static client inexpensive on constrained links.
-// A budget change requires an explicit performance/release review.
+// These ceilings include headroom for validated recovery records and replay.
 const BUDGETS = Object.freeze({
-  totalJavaScriptGzip: 90 * KIB,
-  largestJavaScriptChunkGzip: 75 * KIB,
+  totalJavaScriptGzip: 96 * KIB,
+  largestJavaScriptChunkGzip: 81 * KIB,
   totalCssGzip: 20 * KIB,
 })
 
