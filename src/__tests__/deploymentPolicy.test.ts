@@ -75,6 +75,7 @@ describe('production deployment policy', () => {
     expect(csp['connect-src']).toEqual([
       "'self'",
       'https://api.scryfall.com',
+      'https://json.edhrec.com',
     ])
     expect(csp['upgrade-insecure-requests']).toEqual([])
     expect(cspValue).not.toMatch(/\*|\bhttp:\/\//i)
@@ -85,12 +86,13 @@ describe('production deployment policy', () => {
     expect(externalOrigins).toEqual(
       [
         'https://api.scryfall.com',
+      'https://json.edhrec.com',
         'https://cards.scryfall.io',
         'https://svgs.scryfall.io',
       ].sort()
     )
     expect(cspValue).not.toMatch(
-      /json\.edhrec\.com|va\.vercel-scripts\.com|vitals\.vercel-insights\.com/
+      /va\.vercel-scripts\.com|vitals\.vercel-insights\.com/
     )
   })
 

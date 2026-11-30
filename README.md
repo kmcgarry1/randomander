@@ -12,7 +12,7 @@
 
 Randomander is a responsive browser app for discovering unusual Magic: The Gathering Commander ideas. Pick a draw mode, narrow the card pool, reveal a result, and use the deck-inspiration panel to move from a random card to a build direction.
 
-There is no account or project backend. Preferences, history, and saved pulls stay in the browser that created them. New draws require network access to Scryfall. The public build does not automate EDHREC requests; validated EDHREC links open only when a user chooses them.
+There is no account or project backend. Preferences, history, and saved pulls stay in the browser that created them. New draws require network access to Scryfall. Theme generation requests EDHREC data only after you confirm Generate or Retry. Validated EDHREC links open only when you choose them.
 
 ## Contents
 
@@ -98,7 +98,7 @@ On mobile, use **Show** and **Hide** on the Draw mode card to reclaim vertical s
 | Color focus | ✓ | ✓ | ✓ | Choose W/U/B/R/G or colorless; comparison mode controls subset versus exact querying. |
 | Up to / Exactly | ✓ | Partial | Partial | Exact identity is strict for a single Commander; pair and Spark workflows use maximum-style combined/palette limits. |
 | Color count | ✓ | ✓ | ✓ | Any or 0–5 colors. Pair mode checks a combined ceiling; Spark chooses a palette up to the count. |
-| EDHREC deck threshold | — | — | — | Hidden in the public build because automated EDHREC requests are disabled. |
+| EDHREC deck threshold | — | — | — | Hidden in the public build; automatic deck-count filtering remains disabled. |
 | Skip top 10% | ✓ | ✓ | — | Samples ranked search results after skipping the leading 10%. |
 | Choice mode | ✓ | ✓ | — | Returns two independent result groups. |
 | Exclude Game Changers | — | — | ✓ | Applies only to Spark draws. |
@@ -109,7 +109,9 @@ Some combinations describe a very small or empty card pool. Randomander tries a 
 
 The optional card-back reveal is presentation-only. Use **Skip reveal** or press <kbd>Escape</kbd> to show the result immediately. Disabling the reveal or enabling reduced motion in Settings also shortens the path to the result.
 
-Deck inspiration appears after the result is visible. When choice mode is active, each choice has its own body section and card/pair links. Public builds make no automated EDHREC metadata request; an EDHREC destination opens in a new tab only after the user activates its validated link.
+After reveal, choose **Generate random theme** for a commander or pair. The popup defaults to the full EDHREC theme/tag catalogue. Check **Limit to this commander's themes and tags** to use only its associated entries, then select Generate. The result links to EDHREC filtered by the command zone's colour identity (combined for pairs). A global result can have no decks in those colours. Themes are session-only and are not added to History or Saved; repeating a generation can return the same theme.
+
+Deck inspiration appears after the result is visible. When choice mode is active, each choice has its own body section and card/pair links. Drawing a commander does not fetch EDHREC metadata. Theme generation fetches candidates after you confirm; an EDHREC destination opens in a new tab only after you activate its validated link.
 
 Each card can show one compact Scryfall-supplied marketplace estimate for its exact printing. Cardmarket/EUR is the default; Settings can switch to TCGplayer/USD or Cardhoarder/tix. Prices are snapshots from the card response, not live checkout quotes, and are omitted when unavailable.
 
@@ -196,7 +198,7 @@ Randomander has no repository-owned API server and does not require a login. It 
 | Service | Used for |
 | --- | --- |
 | [Scryfall](https://scryfall.com/docs/api) | Random/search/exact card data, legality, images, mana-symbol assets, marketplace price estimates, and purchase links. |
-| [EDHREC](https://edhrec.com/) | User-initiated outbound commander and pair inspiration links. Automated metadata requests are disabled in the public build. |
+| [EDHREC](https://edhrec.com/) | User-requested theme/tag generation and outbound inspiration links. Automatic badges and deck-count filtering remain disabled. |
 | [Vercel Analytics](https://vercel.com/docs/analytics/privacy-policy) | Available as an optional dependency, but disabled and excluded by the 1.0 production policy pending an owner-approved privacy decision. |
 
 The UI uses system fonts and does not make a third-party font request. See the in-app [privacy notice](public/privacy.html) for retention, service, and user-choice details.
@@ -242,7 +244,7 @@ Use the [structured issue forms](https://github.com/kmcgarry1/randomander/issues
 
 ## Project status and boundaries
 
-Randomander is an evolving personal project. Its current scope is inspiration and discovery. It does not build complete decks, authenticate users, sync between devices, export lists, or automate EDHREC metadata in the public build.
+Randomander is an evolving personal project. Its current scope is inspiration and discovery. It does not build complete decks, authenticate users, sync between devices, export lists, or automatically fetch EDHREC metadata after a draw.
 
 No license file is currently included. Until one is added, the repository's source is not offered under a general open-source license.
 

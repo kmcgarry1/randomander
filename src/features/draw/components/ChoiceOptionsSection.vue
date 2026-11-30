@@ -15,7 +15,12 @@ import ManaIdentity from "../../../components/mtg/ManaIdentity.vue";
 import CardPriceBadge from "./CardPriceBadge.vue";
 import PrestigeCard from "./PrestigeCard.vue";
 
+import ThemeResultView from "./ThemeResult.vue";
+import type { ThemeResult } from "../../../stores/themeGenerator";
+const emit = defineEmits<{ 'generate-theme': [index: number] }>();
 const props = defineProps({
+  themeAvailable: { type: Function as PropType<(index: number) => boolean>, default: () => false },
+  themeResult: { type: Function as PropType<(index: number) => ThemeResult | undefined>, default: () => undefined },
   choices: { type: Array as PropType<CommanderChoice[]>, required: true },
   isLoading: { type: Boolean, required: true },
   showLinks: { type: Boolean, default: true },
@@ -221,6 +226,10 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
             </span>
             <ExternalLinkHint class="shrink-0" />
           </a>
+        </div>
+        <div v-if="revealComplete" class="mt-4">
+          <button v-if="themeAvailable(choiceIndex)" type="button" class="m3-button m3-button--tonal max-w-full whitespace-normal" :aria-label="`Generate random theme for option ${choiceIndex + 1}`" @click="emit('generate-theme', choiceIndex)">Generate random theme</button>
+          <ThemeResultView :result="themeResult?.(choiceIndex)" :show-links="showLinks" />
         </div>
       </article>
     </div>

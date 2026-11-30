@@ -1,0 +1,42 @@
+{
+  "container": {
+    "json_dict": {
+      "cardlists": [
+        {
+          "cardviews": [
+            {
+              "name": "Tokens",
+              "slug": "parallel-lives",
+              "url": "/tags/tokens"
+            },
+            {
+              "name": "+1/+1 Counters",
+              "slug": "hardened-scales",
+              "url": "/tags/plus-1-plus-1-counters"
+            },
+            {
+              "name": "Combo",
+              "slug": "mystic-remora",
+              "url": "/tags/combo"
+            },
+            {
+              "name": "Artifacts",
+              "slug": "foundry-inspector",
+              "url": "/tags/artifacts"
+            },
+            {
+              "name": "Aggro",
+              "slug": "combat-celebrant",
+              "url": "/tags/aggro"
+            },
+            {
+              "name": "Reanimator",
+              "slug": "victimize",
+              "url": "/tags/reanimator"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -63,3 +63,9 @@ The owner-approved privacy notice still needs these deployment-specific facts be
 - incident/privacy request handling route and review date.
 
 Record the approval, reviewer, date, and any future-review trigger in the release evidence. Do not mark the legal/privacy gate complete solely because a draft notice exists.
+
+## Theme generator implementation decision (2026-11-30)
+
+The owner selected production enablement after the existing build/CSP restrictions were presented. This change permits EDHREC JSON requests only after Generate or Retry; automatic post-draw metadata and deck-count filtering remain disabled. The build scanner permits the theme endpoint, and CSP permits its HTTPS origin. The privacy notice describes candidate caching and request disclosure.
+
+On 2026-11-30, the owner stated that no explicit permission has been obtained and described the project as a limited-scope fan site. This records the owner's rationale for implementation, not third-party permission or an owner-approved legal review. No permission conditions or legal reviewer were supplied. The release approval remains unresolved; do not describe it as approved. The earlier default-off description documents the preceding release boundary.

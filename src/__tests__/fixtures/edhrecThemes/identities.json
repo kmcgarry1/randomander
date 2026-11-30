@@ -1,0 +1,329 @@
+{
+  "related_info": [
+    {
+      "header": "Monocolor",
+      "items": [
+        {
+          "colors": [
+            "w"
+          ],
+          "count": 188,
+          "textLeft": "Mono-White",
+          "url": "/tags/aristocrats/mono-white"
+        },
+        {
+          "colors": [
+            "u"
+          ],
+          "count": 143,
+          "textLeft": "Mono-Blue",
+          "url": "/tags/aristocrats/mono-blue"
+        },
+        {
+          "colors": [
+            "b"
+          ],
+          "count": 12350,
+          "textLeft": "Mono-Black",
+          "url": "/tags/aristocrats/mono-black"
+        },
+        {
+          "colors": [
+            "r"
+          ],
+          "count": 388,
+          "textLeft": "Mono-Red",
+          "url": "/tags/aristocrats/mono-red"
+        },
+        {
+          "colors": [
+            "g"
+          ],
+          "count": 175,
+          "textLeft": "Mono-Green",
+          "url": "/tags/aristocrats/mono-green"
+        },
+        {
+          "colors": [
+            "c"
+          ],
+          "count": 86,
+          "textLeft": "Colorless",
+          "url": "/tags/aristocrats/colorless"
+        }
+      ]
+    },
+    {
+      "header": "Two Color",
+      "items": [
+        {
+          "colors": [
+            "w",
+            "u"
+          ],
+          "count": 76,
+          "textLeft": "Azorius",
+          "url": "/tags/aristocrats/azorius"
+        },
+        {
+          "colors": [
+            "u",
+            "b"
+          ],
+          "count": 2120,
+          "textLeft": "Dimir",
+          "url": "/tags/aristocrats/dimir"
+        },
+        {
+          "colors": [
+            "b",
+            "r"
+          ],
+          "count": 5826,
+          "textLeft": "Rakdos",
+          "url": "/tags/aristocrats/rakdos"
+        },
+        {
+          "colors": [
+            "r",
+            "g"
+          ],
+          "count": 393,
+          "textLeft": "Gruul",
+          "url": "/tags/aristocrats/gruul"
+        },
+        {
+          "colors": [
+            "g",
+            "w"
+          ],
+          "count": 233,
+          "textLeft": "Selesnya",
+          "url": "/tags/aristocrats/selesnya"
+        },
+        {
+          "colors": [
+            "w",
+            "b"
+          ],
+          "count": 13938,
+          "textLeft": "Orzhov",
+          "url": "/tags/aristocrats/orzhov"
+        },
+        {
+          "colors": [
+            "u",
+            "r"
+          ],
+          "count": 92,
+          "textLeft": "Izzet",
+          "url": "/tags/aristocrats/izzet"
+        },
+        {
+          "colors": [
+            "b",
+            "g"
+          ],
+          "count": 10421,
+          "textLeft": "Golgari",
+          "url": "/tags/aristocrats/golgari"
+        },
+        {
+          "colors": [
+            "r",
+            "w"
+          ],
+          "count": 417,
+          "textLeft": "Boros",
+          "url": "/tags/aristocrats/boros"
+        },
+        {
+          "colors": [
+            "g",
+            "u"
+          ],
+          "count": 57,
+          "textLeft": "Simic",
+          "url": "/tags/aristocrats/simic"
+        }
+      ]
+    },
+    {
+      "header": "Three Color",
+      "items": [
+        {
+          "colors": [
+            "w",
+            "u",
+            "b"
+          ],
+          "count": 1522,
+          "textLeft": "Esper",
+          "url": "/tags/aristocrats/esper"
+        },
+        {
+          "colors": [
+            "u",
+            "b",
+            "r"
+          ],
+          "count": 2053,
+          "textLeft": "Grixis",
+          "url": "/tags/aristocrats/grixis"
+        },
+        {
+          "colors": [
+            "b",
+            "r",
+            "g"
+          ],
+          "count": 4903,
+          "textLeft": "Jund",
+          "url": "/tags/aristocrats/jund"
+        },
+        {
+          "colors": [
+            "r",
+            "g",
+            "w"
+          ],
+          "count": 222,
+          "textLeft": "Naya",
+          "url": "/tags/aristocrats/naya"
+        },
+        {
+          "colors": [
+            "g",
+            "w",
+            "u"
+          ],
+          "count": 143,
+          "textLeft": "Bant",
+          "url": "/tags/aristocrats/bant"
+        },
+        {
+          "colors": [
+            "w",
+            "b",
+            "g"
+          ],
+          "count": 2759,
+          "textLeft": "Abzan",
+          "url": "/tags/aristocrats/abzan"
+        },
+        {
+          "colors": [
+            "u",
+            "r",
+            "w"
+          ],
+          "count": 81,
+          "textLeft": "Jeskai",
+          "url": "/tags/aristocrats/jeskai"
+        },
+        {
+          "colors": [
+            "b",
+            "g",
+            "u"
+          ],
+          "count": 1062,
+          "textLeft": "Sultai",
+          "url": "/tags/aristocrats/sultai"
+        },
+        {
+          "colors": [
+            "r",
+            "w",
+            "b"
+          ],
+          "count": 7327,
+          "textLeft": "Mardu",
+          "url": "/tags/aristocrats/mardu"
+        },
+        {
+          "colors": [
+            "g",
+            "u",
+            "r"
+          ],
+          "count": 65,
+          "textLeft": "Temur",
+          "url": "/tags/aristocrats/temur"
+        }
+      ]
+    },
+    {
+      "header": "Four / Five Color",
+      "items": [
+        {
+          "colors": [
+            "w",
+            "u",
+            "b",
+            "r"
+          ],
+          "count": 334,
+          "textLeft": "Yore-Tiller",
+          "url": "/tags/aristocrats/yore-tiller"
+        },
+        {
+          "colors": [
+            "u",
+            "b",
+            "r",
+            "g"
+          ],
+          "count": 10,
+          "textLeft": "Glint-Eye",
+          "url": "/tags/aristocrats/glint-eye"
+        },
+        {
+          "colors": [
+            "b",
+            "r",
+            "g",
+            "w"
+          ],
+          "count": 121,
+          "textLeft": "Dune-Brood",
+          "url": "/tags/aristocrats/dune-brood"
+        },
+        {
+          "colors": [
+            "r",
+            "g",
+            "w",
+            "u"
+          ],
+          "count": 21,
+          "textLeft": "Ink-Treader",
+          "url": "/tags/aristocrats/ink-treader"
+        },
+        {
+          "colors": [
+            "g",
+            "w",
+            "u",
+            "b"
+          ],
+          "count": 62,
+          "textLeft": "Witch-Maw",
+          "url": "/tags/aristocrats/witch-maw"
+        },
+        {
+          "colors": [
+            "w",
+            "u",
+            "b",
+            "r",
+            "g"
+          ],
+          "count": 562,
+          "textLeft": "Five-Color",
+          "url": "/tags/aristocrats/five-color"
+        }
+      ]
+    }
+  ]
+}

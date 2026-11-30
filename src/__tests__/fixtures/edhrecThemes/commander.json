@@ -1,0 +1,36 @@
+{
+  "panels": {
+    "taglinks": [
+      {
+        "count": 3323,
+        "slug": "infect",
+        "value": "Infect"
+      },
+      {
+        "count": 2133,
+        "slug": "plus-1-plus-1-counters",
+        "value": "+1/+1 Counters"
+      },
+      {
+        "count": 1645,
+        "slug": "planeswalkers",
+        "value": "Planeswalkers"
+      },
+      {
+        "count": 1533,
+        "slug": "proliferate",
+        "value": "Proliferate"
+      },
+      {
+        "count": 825,
+        "slug": "phyrexians",
+        "value": "Phyrexians"
+      },
+      {
+        "count": 334,
+        "slug": "minus-1-minus-1-counters",
+        "value": "-1/-1 Counters"
+      }
+    ]
+  }
+}

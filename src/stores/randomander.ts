@@ -122,9 +122,8 @@ export type LegacyViewKey = ViewKey | 'settings' | 'history' | 'saved'
 export type ActivePanelKey = 'filters' | 'history' | 'saved' | 'settings'
 export type ThemeMode = 'light' | 'dark' | 'system'
 
-// EDHREC's public terms prohibit automated agents. Keep the adapter available
-// to contract tests, but make public builds link-only unless written permission
-// and a separately reviewed release decision change this boundary.
+// Automatic deck-count filtering and post-draw badges remain test-only.
+// User-requested theme generation uses its separate production adapter.
 export const AUTOMATED_EDHREC_METADATA_ENABLED = import.meta.env.MODE === 'test'
 
 export type MetadataLoadStatus =

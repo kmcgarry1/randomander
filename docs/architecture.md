@@ -24,7 +24,7 @@ flowchart LR
     Draw -. user activates validated link .-> EDHREC[EDHREC website]
 ```
 
-The public build's automated network boundary is Scryfall plus its image/symbol hosts. EDHREC is a user-initiated outbound destination. An internal EDHREC JSON adapter remains regression-tested for a future separately approved integration, but the public production build compiles its endpoint out.
+The public build requests Scryfall data/assets and, only after theme Generate/Retry confirmation, EDHREC theme candidates. Automatic EDHREC metadata remains disabled. Outbound EDHREC pages open only through link activation.
 
 The central Pinia store is intentionally broader than a passive state container. It is the current application/domain layer: it constructs queries, owns draw workflows, validates pair compatibility, records results, controls support panels, and coordinates durable state.
 
@@ -231,7 +231,7 @@ The reveal lifecycle is:
 
 The total reveal duration remains fixed while individual cards receive staggered animation offsets. Application reduced motion, system `prefers-reduced-motion`, or disabling Card reveal animation bypasses most of the sequence.
 
-The public build performs no post-reveal EDHREC request. In the test-only adapter contract, metadata is non-blocking decoration with distinct idle, loading, successful-data, successful-empty, and error/retry states. It never determines whether a Scryfall result is successful. The test-only deck-threshold path is separate and remains forced off in production.
+The public build performs no automatic post-reveal EDHREC request; explicit theme generation uses the separate adapter. In the test-only adapter contract, metadata is non-blocking decoration with distinct idle, loading, successful-data, successful-empty, and error/retry states. It never determines whether a Scryfall result is successful. The test-only deck-threshold path is separate and remains forced off in production.
 
 ## External service boundaries
 
@@ -265,7 +265,7 @@ Scryfall card payloads also carry nullable marketplace price fields and purchase
 
 ### EDHREC adapter
 
-`src/services/edhrec.ts` is retained for deterministic tests and a possible future separately approved integration. Public production code reaches it only through a compile-time-false dynamic-import branch, and the production-policy scan rejects its JSON endpoint from `dist`. The adapter validates more than one observed response schema and extracts:
+`src/services/edhrec.ts` is retained for deterministic tests and a possible future separately approved integration. Public production code reaches it only through a compile-time-false dynamic-import branch, and the separate theme adapter is included in production for explicit Generate/Retry actions. The adapter validates more than one observed response schema and extracts:
 
 - a deck count when recognized;
 - at most four theme entries;
@@ -421,3 +421,7 @@ For changes to draw logic, prefer a pure-helper test for classification/slug rul
 - There is no standalone lint or formatter command. Coverage, test-source type-checking, browser E2E, security, and deployment-smoke commands are defined in `package.json`.
 
 When architecture and implementation disagree, the implementation and tests describe current behavior. Update this document in the same pull request once the new behavior is deliberate and verified.
+
+### Commander theme generation
+
+`src/services/edhrecThemes.ts` validates complete catalogue/positive-count association pools and caches compact entries separately from the four-badge adapter. `src/lib/themes.ts` samples distinct entries uniformly and maps the union of command-zone identities to all 32 EDHREC routes. `src/stores/themeGenerator.ts` retains only transient results; the draw composable invalidates cancelled or obsolete targets. No result enters persisted History/Saved. The dialog reuses modal focus handling and requires explicit confirmation before fetching. Production CSP permits only the additional HTTPS JSON origin; release-basis status is recorded in legal-service-review.md.

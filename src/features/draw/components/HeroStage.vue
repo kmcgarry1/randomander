@@ -9,7 +9,12 @@ import ManaIdentity from "../../../components/mtg/ManaIdentity.vue";
 import CardPriceBadge from "./CardPriceBadge.vue";
 import PrestigeCard from "./PrestigeCard.vue";
 
+import ThemeResultView from "./ThemeResult.vue";
+import type { ThemeResult } from "../../../stores/themeGenerator";
+const emit = defineEmits<{ 'generate-theme': [] }>();
 const props = defineProps({
+  themeAvailable: { type: Boolean, default: false },
+  themeResult: { type: Object as PropType<ThemeResult>, default: undefined },
   heroCardName: { type: String, default: "" },
   heroCards: { type: Array as PropType<ScryfallCard[]>, required: true },
   heroScryfallUrl: { type: String, default: "" },
@@ -202,6 +207,10 @@ const edhrecLinkText = computed(() => {
           </span>
         </li>
       </ul>
+    </div>
+    <div v-if="revealComplete" class="mt-4">
+      <button v-if="themeAvailable" type="button" class="m3-button m3-button--tonal" @click="emit('generate-theme')">Generate random theme</button>
+      <ThemeResultView :result="themeResult" :show-links="showLinks" />
     </div>
   </div>
 </template>
