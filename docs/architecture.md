@@ -289,13 +289,14 @@ Current keys:
 
 `persistenceCoordinator.ts` owns the write and same-origin reconciliation policy:
 
-- preferences are coalesced for 150 ms, while History and Saved mutations flush immediately;
-- pending writes flush when the document becomes hidden;
+- all partition writes and removals use the shared Web Locks storage lock; preference changes are queued immediately, and the UI warns while a write is pending;
+- a hidden document attempts a coordinated flush, but closing the page before asynchronous lock acquisition completes can still interrupt a pending write;
 - each partition has a versioned envelope and logical revision/writer tie-break;
 - storage events reconcile each partition independently, with deterministic last-write-wins behavior for simultaneous same-partition mutations;
 - applying a remote partition suppresses local write watchers, and a remote key removal propagates a clear;
 - valid legacy `randomander:state:v2` data is projected into all three partitions, and the legacy recovery copy is removed only after all three writes succeed;
-- quota failure evicts the disposable response cache before one bounded retry; typed read/write/remove failures remain visible and never claim false durability.
+- quota failure evicts the disposable response cache before one bounded retry; typed read/write/remove failures remain visible and never claim false durability;
+- when Web Locks are unavailable, persistent writes fail closed and surface a warning while in-memory state remains usable.
 
 There is no remote backup or cross-device sync. History and Saved are deduplicated by fingerprints built from mode and sorted card/group identities.
 

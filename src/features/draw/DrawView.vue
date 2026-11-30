@@ -368,7 +368,7 @@ const handleSave = async () => {
     saveCapacityDialogOpen.value = true;
     return;
   }
-  if (!store.saveCurrent()) return;
+  if (!(await store.saveCurrent())) return;
   await announce(`Saved ${heroTitle.value}.`);
   await nextTick();
   randomizeButtonRef.value?.focus({ preventScroll: true });
@@ -376,7 +376,7 @@ const handleSave = async () => {
 
 const confirmCapacitySave = async () => {
   const replacedLabel = oldestSavedLabel.value;
-  const didSave = store.saveCurrent({ replaceOldest: true });
+  const didSave = await store.saveCurrent({ replaceOldest: true });
   saveCapacityDialogOpen.value = false;
   if (!didSave) return;
   await announce(

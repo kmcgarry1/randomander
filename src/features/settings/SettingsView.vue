@@ -143,16 +143,16 @@ const setPerformancePreset = (value: "standard" | "low-power") => {
   store.applyPerformancePreset(value);
 };
 
-const clearCache = () => {
-  store.clearNetworkCache();
+const clearCache = async () => {
+  await store.clearNetworkCache();
 };
 
 const requestClearAll = () => {
   clearAllDialogOpen.value = true;
 };
 
-const confirmClearAll = () => {
-  store.clearAllLocalData();
+const confirmClearAll = async () => {
+  await store.clearAllLocalData();
   clearAllDialogOpen.value = false;
 };
 

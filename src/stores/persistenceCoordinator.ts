@@ -7,6 +7,7 @@ import {
   type StorageResult,
 } from '../lib/storage'
 import { isRecord } from '../lib/runtimeValidation'
+import { withStorageLock } from '../lib/storageCoordination'
 import {
   PERSISTED_STATE_VERSION,
   decodePersistedState,
@@ -17,7 +18,7 @@ import {
 export const LEGACY_PERSISTED_STATE_KEY = 'randomander:state:v2'
 export const PERSISTED_PARTITION_VERSION = 1 as const
 export const PERSISTED_PARTITION_SCHEMA = 'randomander-partition' as const
-export const DEFAULT_PERSISTENCE_DEBOUNCE_MS = 150
+export const DEFAULT_PERSISTENCE_DEBOUNCE_MS = 0
 
 export const PERSISTED_PARTITIONS = [
   'preferences',
@@ -344,6 +345,7 @@ export type PersistenceCoordinatorOptions = Readonly<{
     value: PersistedPartitionValues[Partition]
   ) => void
   onFlush?: (result: PersistenceFlushResult) => void
+  onPending?: () => void
   storage?: PersistenceStorageAdapter
   debounceMs?: number
   visibilitySource?: VisibilitySource | null
@@ -352,11 +354,11 @@ export type PersistenceCoordinatorOptions = Readonly<{
 
 export type PersistenceCoordinator = Readonly<{
   schedule: (partitions?: readonly PersistedPartition[]) => void
-  flush: () => PersistenceFlushResult
-  retry: () => PersistenceFlushResult
-  clear: () => PersistenceClearResult
+  flush: () => Promise<PersistenceFlushResult>
+  retry: () => Promise<PersistenceFlushResult>
+  clear: () => Promise<PersistenceClearResult>
   hasPendingWrites: () => boolean
-  dispose: () => PersistenceFlushResult
+  dispose: () => Promise<PersistenceFlushResult>
 }>
 
 const parseStorageEvent = (event: Event) => {
@@ -426,7 +428,7 @@ export const createPersistenceCoordinator = (
     )
   }
 
-  const flush = (): PersistenceFlushResult => {
+  const flushUnlocked = (): PersistenceFlushResult => {
     clearTimer()
     const entries = [...pending.entries()]
     const flushed: PersistedPartition[] = []
@@ -470,9 +472,28 @@ export const createPersistenceCoordinator = (
     return result
   }
 
+  const unavailableFlush = (error: unknown): PersistenceFlushResult => {
+    const failure: PersistenceFlushResult = {
+      ok: false,
+      partitions: Object.freeze([]),
+      kind: 'unavailable',
+      error,
+    }
+    options.onFlush?.(failure)
+    return failure
+  }
+
+  const flush = async (): Promise<PersistenceFlushResult> => {
+    clearTimer()
+    const coordination = await withStorageLock(flushUnlocked)
+    return coordination.ok ? coordination.value : unavailableFlush(coordination.error)
+  }
+
   const queueFlush = () => {
     clearTimer()
-    timer = globalThis.setTimeout(flush, debounceMs)
+    timer = globalThis.setTimeout(() => {
+      void flush()
+    }, debounceMs)
   }
 
   const schedule = (
@@ -483,36 +504,8 @@ export const createPersistenceCoordinator = (
     ;[...new Set(partitions)].forEach((partition) => {
       pending.set(partition, nextEnvelope(partition, values[partition]))
     })
+    options.onPending?.()
     queueFlush()
-  }
-
-  const applyRemoteEnvelope = (
-    partition: PersistedPartition,
-    remote: PersistedPartitionEnvelope
-  ) => {
-    const local = pending.get(partition) ?? accepted[partition]
-    const comparison = comparePartitionEnvelopes(remote, local)
-    logicalCounter = Math.max(logicalCounter, remote.revision.counter)
-    if (comparison > 0) {
-      pending.delete(partition)
-      accepted[partition] = remote as never
-      options.onRemotePartition(partition, remote.value as never)
-      return
-    }
-    if (comparison < 0) {
-      // A late lower-ranked write can otherwise leave storage divergent from
-      // both tabs' selected winner. Rewriting the winner makes convergence
-      // independent of browser event delivery order.
-      const result = storage.write(PERSISTED_PARTITION_KEYS[partition], local)
-      if (!result.ok) {
-        options.onFlush?.({
-          ok: false,
-          partitions: Object.freeze([]),
-          kind: result.kind,
-          error: result.error,
-        })
-      }
-    }
   }
 
   const onStorage = (event: Event) => {
@@ -524,12 +517,17 @@ export const createPersistenceCoordinator = (
     if (!partition) return
 
     if (newValue === null) {
-      pending.delete(partition)
-      const fallback = createFallbackEnvelopes(
-        decodePersistedState(null).value
-      )[partition]
-      accepted[partition] = fallback as never
-      options.onRemotePartition(partition, fallback.value as never)
+      const coordination = withStorageLock(() => {
+        pending.delete(partition)
+        const fallback = createFallbackEnvelopes(
+          decodePersistedState(null).value
+        )[partition]
+        accepted[partition] = fallback as never
+        options.onRemotePartition(partition, fallback.value as never)
+      })
+      void coordination.then((result) => {
+        if (!result.ok) unavailableFlush(result.error)
+      })
       return
     }
 
@@ -541,16 +539,43 @@ export const createPersistenceCoordinator = (
     }
     const decoded = decodePartitionEnvelope(parsed, partition)
     if (!decoded.ok) return
-    applyRemoteEnvelope(partition, decoded.envelope)
+    const coordination = withStorageLock(() => {
+      const local = pending.get(partition) ?? accepted[partition]
+      const comparison = comparePartitionEnvelopes(decoded.envelope, local)
+      logicalCounter = Math.max(
+        logicalCounter,
+        decoded.envelope.revision.counter
+      )
+      if (comparison > 0) {
+        pending.delete(partition)
+        accepted[partition] = decoded.envelope as never
+        options.onRemotePartition(partition, decoded.envelope.value as never)
+        return
+      }
+      if (comparison < 0) {
+        const result = storage.write(PERSISTED_PARTITION_KEYS[partition], local)
+        if (!result.ok) {
+          options.onFlush?.({
+            ok: false,
+            partitions: Object.freeze([]),
+            kind: result.kind,
+            error: result.error,
+          })
+        }
+      }
+    })
+    void coordination.then((result) => {
+      if (!result.ok) unavailableFlush(result.error)
+    })
   }
 
   const onVisibilityChange = () => {
     if (visibilitySource?.visibilityState === 'hidden' && pending.size > 0) {
-      flush()
+      void flush()
     }
   }
 
-  const clear = (): PersistenceClearResult => {
+  const clearUnlocked = (): PersistenceClearResult => {
     clearTimer()
     const snapshots = new Map<string, PersistedPartitionEnvelope>()
     for (const partition of PERSISTED_PARTITIONS) {
@@ -586,6 +611,14 @@ export const createPersistenceCoordinator = (
     return { ok: true }
   }
 
+  const clear = async (): Promise<PersistenceClearResult> => {
+    clearTimer()
+    const coordination = await withStorageLock(clearUnlocked)
+    return coordination.ok
+      ? coordination.value
+      : { ok: false, kind: 'unavailable', error: coordination.error }
+  }
+
   visibilitySource?.addEventListener('visibilitychange', onVisibilityChange)
   storageEventSource?.addEventListener('storage', onStorage)
   if (migrationPending) schedule(PERSISTED_PARTITIONS)
@@ -596,14 +629,14 @@ export const createPersistenceCoordinator = (
     retry: flush,
     clear,
     hasPendingWrites: () => pending.size > 0,
-    dispose: () => {
+    dispose: async () => {
       if (disposed) {
         return {
           ok: true as const,
           partitions: Object.freeze([]) as readonly PersistedPartition[],
         }
       }
-      const result = flush()
+      const result = await flush()
       disposed = true
       clearTimer()
       visibilitySource?.removeEventListener(

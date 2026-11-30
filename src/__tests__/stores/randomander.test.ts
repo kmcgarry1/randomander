@@ -68,11 +68,11 @@ describe('Randomander record snapshots', () => {
     vi.unstubAllGlobals()
   })
 
-  it('detaches History from the record supplied by its caller', () => {
+  it('detaches History from the record supplied by its caller', async () => {
     const store = useRandomanderStore()
     const record = createChoiceRecord()
 
-    store.addHistory(record)
+    await store.addHistory(record)
     record.options.selectedColors.push('U')
     record.choices?.[0]?.cards.push(createCard('two'))
     if (record.choices?.[0]?.cards[0]?.card_faces?.[0]) {
@@ -86,12 +86,12 @@ describe('Randomander record snapshots', () => {
     ).toBe('Original face rules text.')
   })
 
-  it('keeps History, Saved, and a loaded current pull independent', () => {
+  it('keeps History, Saved, and a loaded current pull independent', async () => {
     const store = useRandomanderStore()
     const record = createChoiceRecord()
 
-    store.addHistory(record)
-    store.saveRecord(record)
+    await store.addHistory(record)
+    await store.saveRecord(record)
     const savedRecord = store.saved[0]
     expect(savedRecord).toBeDefined()
     if (!savedRecord) return
@@ -107,7 +107,7 @@ describe('Randomander record snapshots', () => {
     expect(store.choices).not.toBe(store.saved[0]?.choices)
   })
 
-  it('does not claim a pull is Saved when durable storage fails', () => {
+  it('does not claim a pull is Saved when durable storage fails', async () => {
     let quotaExceeded = true
     const values = new Map<string, string>()
     const storage = {
@@ -128,18 +128,18 @@ describe('Randomander record snapshots', () => {
     const store = useRandomanderStore()
     const record = createChoiceRecord()
 
-    expect(store.saveRecord(record)).toBe(false)
+    expect(await store.saveRecord(record)).toBe(false)
     expect(store.saved).toHaveLength(0)
     expect(store.persistenceError).toMatch(/storage is full/i)
 
     quotaExceeded = false
-    expect(store.retryPersistence()).toBe(true)
+    expect(await store.retryPersistence()).toBe(true)
     expect(store.persistenceError).toBe('')
     expect(store.persistenceNotice).toMatch(/saved/i)
     expect(values.get(PERSISTED_PARTITION_KEYS.saved)).toBeTruthy()
   })
 
-  it('evicts disposable cache before retrying durable personal state', () => {
+  it('evicts disposable cache before retrying durable personal state', async () => {
     const record = createChoiceRecord()
     const values = new Map<string, string>([
       [
@@ -185,6 +185,7 @@ describe('Randomander record snapshots', () => {
     setActivePinia(createPinia())
 
     const store = useRandomanderStore()
+    await store.retryPersistence()
 
     expect(store.persistenceError).toBe('')
     expect(store.history).toHaveLength(1)
@@ -227,25 +228,25 @@ describe('Randomander record snapshots', () => {
     expect(localStorage.getItem('randomander:state:v2')).toBe(futureState)
   })
 
-  it('rejects a 41st Saved record unless replacement is explicit', () => {
+  it('rejects a 41st Saved record unless replacement is explicit', async () => {
     const store = useRandomanderStore()
     for (let index = 0; index < 40; index += 1) {
-      expect(store.saveRecord(createRecord(String(index)))).toBe(true)
+      expect(await store.saveRecord(createRecord(String(index)))).toBe(true)
     }
 
     const atCapacity = store.saved.map((record) => record.id)
-    expect(store.saveRecord(createRecord('40'))).toBe(false)
+    expect(await store.saveRecord(createRecord('40'))).toBe(false)
     expect(store.saved.map((record) => record.id)).toEqual(atCapacity)
 
     expect(
-      store.saveRecord(createRecord('40'), { replaceOldest: true })
+      await store.saveRecord(createRecord('40'), { replaceOldest: true })
     ).toBe(true)
     expect(store.saved).toHaveLength(40)
     expect(store.saved[0]?.id).toBe('record-40')
     expect(store.saved.some((record) => record.id === 'record-0')).toBe(false)
   })
 
-  it('rolls back remove and clear mutations when persistence fails', () => {
+  it('rolls back remove and clear mutations when persistence fails', async () => {
     let rejectWrites = false
     const values = new Map<string, string>()
     const storage = {
@@ -266,30 +267,30 @@ describe('Randomander record snapshots', () => {
     const store = useRandomanderStore()
     const historyRecord = createRecord('history')
     const savedRecord = createRecord('saved')
-    store.addHistory(historyRecord)
-    expect(store.saveRecord(savedRecord)).toBe(true)
+    await store.addHistory(historyRecord)
+    expect(await store.saveRecord(savedRecord)).toBe(true)
     rejectWrites = true
 
-    expect(store.removeSaved(savedRecord.id)).toBe(false)
+    expect(await store.removeSaved(savedRecord.id)).toBe(false)
     expect(store.saved.map((record) => record.id)).toEqual([savedRecord.id])
-    expect(store.clearHistory()).toBe(false)
+    expect(await store.clearHistory()).toBe(false)
     expect(store.history.map((record) => record.id)).toEqual([historyRecord.id])
-    expect(store.clearSaved()).toBe(false)
+    expect(await store.clearSaved()).toBe(false)
     expect(store.saved.map((record) => record.id)).toEqual([savedRecord.id])
     expect(store.persistenceError).toMatch(/could not save/i)
   })
 
   it('clears both storage keys without a watcher rewriting them, then resumes persistence', async () => {
     const store = useRandomanderStore()
-    store.addHistory(createRecord('history'))
-    expect(store.saveRecord(createRecord('saved'))).toBe(true)
+    await store.addHistory(createRecord('history'))
+    expect(await store.saveRecord(createRecord('saved'))).toBe(true)
     store.openSettingsPanel()
     localStorage.setItem(
       'randomander:cache:v1',
       JSON.stringify({ version: 1, entries: {} })
     )
 
-    expect(store.clearAllLocalData()).toBe(true)
+    expect(await store.clearAllLocalData()).toBe(true)
     expect(store.activePanel).toBeNull()
     expect(store.history).toEqual([])
     expect(store.saved).toEqual([])
@@ -304,7 +305,7 @@ describe('Randomander record snapshots', () => {
     expect(localStorage.getItem('randomander:cache:v1')).toBeNull()
 
     store.theme = 'dark'
-    expect(store.retryPersistence()).toBe(true)
+    expect(await store.retryPersistence()).toBe(true)
     const preferences = decodePartitionEnvelope(
       JSON.parse(
         localStorage.getItem(PERSISTED_PARTITION_KEYS.preferences) ?? 'null'
@@ -337,14 +338,14 @@ describe('Randomander record snapshots', () => {
     const store = useRandomanderStore()
     const historyRecord = createRecord('history')
     const savedRecord = createRecord('saved')
-    store.addHistory(historyRecord)
-    expect(store.saveRecord(savedRecord)).toBe(true)
+    await store.addHistory(historyRecord)
+    expect(await store.saveRecord(savedRecord)).toBe(true)
     values.set(
       'randomander:cache:v1',
       JSON.stringify({ version: 1, entries: {} })
     )
 
-    expect(store.clearAllLocalData()).toBe(false)
+    expect(await store.clearAllLocalData()).toBe(false)
     expect(store.history.map((record) => record.id)).toEqual([historyRecord.id])
     expect(store.saved.map((record) => record.id)).toEqual([savedRecord.id])
     expect(values.has(PERSISTED_PARTITION_KEYS.history)).toBe(true)
@@ -355,7 +356,7 @@ describe('Randomander record snapshots', () => {
     )
 
     rejectStateRemoval = false
-    expect(store.retryPersistence()).toBe(true)
+    expect(await store.retryPersistence()).toBe(true)
     await nextTick()
     expect(store.history).toEqual([])
     expect(store.saved).toEqual([])
@@ -450,29 +451,29 @@ describe('Randomander state transitions', () => {
     expect(store.choices).toHaveLength(1)
   })
 
-  it('handles loading a record from saved collection', () => {
+  it('handles loading a record from saved collection', async () => {
     const store = useRandomanderStore()
     const record = createRecord('test')
-    store.saveRecord(record)
+    await store.saveRecord(record)
 
     store.loadRecord(store.saved[0]!)
     expect(store.mode).toBe(record.mode)
     expect(store.choices).toBeDefined()
   })
 
-  it('manages history collection limit', () => {
+  it('manages history collection limit', async () => {
     const store = useRandomanderStore()
     for (let i = 0; i < 50; i++) {
-      store.addHistory(createRecord(String(i)))
+      await store.addHistory(createRecord(String(i)))
     }
 
     expect(store.history.length).toBeLessThanOrEqual(40)
   })
 
-  it('manages saved collection limit', () => {
+  it('manages saved collection limit', async () => {
     const store = useRandomanderStore()
     for (let i = 0; i < 50; i++) {
-      store.saveRecord(createRecord(String(i)))
+      await store.saveRecord(createRecord(String(i)))
     }
 
     expect(store.saved.length).toBeLessThanOrEqual(40)

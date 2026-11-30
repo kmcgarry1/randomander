@@ -218,7 +218,7 @@ describe('draw workflow budget, deadline, and provenance', () => {
 
     expect(store.cards[0]?.id).toBe('existing')
     expect(store.errorMessage).toMatch(/upstream failure/i)
-    expect(store.saveCurrent()).toBe(true)
+    expect(await store.saveCurrent()).toBe(true)
     expect(store.saved[0]).toMatchObject({
       mode: 'commander',
       options: {

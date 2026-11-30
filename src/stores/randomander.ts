@@ -354,7 +354,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
   const metadataStateLookup = ref<Record<string, MetadataLoadState>>({})
   const tagRequestId = ref(0)
   const metaCache = reactive(new Map<string, EdhrecMeta>())
-  let pendingDurabilityAction: (() => boolean) | null = null
+  let pendingDurabilityAction: (() => boolean | Promise<boolean>) | null = null
   const isOptionsOpen = computed(() => activePanel.value === 'filters')
 
   const cacheOptions = computed<CacheOptions | undefined>(() => {
@@ -1207,6 +1207,9 @@ export const useRandomanderStore = defineStore('randomander', () => {
         persistenceNotice.value = 'Changes are saved to this browser again.'
       }
       if (result.partitions.length > 0) persistenceError.value = ''
+      if (result.partitions.length > 0) {
+        persistenceNotice.value = 'Changes are saved to this browser.'
+      }
       return
     }
     persistenceNotice.value = ''
@@ -1284,31 +1287,30 @@ export const useRandomanderStore = defineStore('randomander', () => {
     getState: createPersistedPayload,
     onRemotePartition: applyRemotePersistencePartition,
     onFlush: handlePersistenceFlush,
+    onPending: () => {
+      persistenceNotice.value = 'Saving changes to this browser…'
+    },
   })
 
-  const persistCurrentState = (
+  const persistCurrentState = async (
     partitions: readonly PersistedPartition[] = PERSISTED_PARTITIONS
-  ) => {
+  ): Promise<boolean> => {
     const coordinator = persistenceCoordinator
     if (!coordinator) return false
     coordinator.schedule(partitions)
-    let result = coordinator.flush()
+    let result = await coordinator.flush()
     if (!result.ok && result.kind === 'quota') {
       clearCache()
-      result = coordinator.retry()
+      result = await coordinator.retry()
     }
     return result.ok
   }
 
   if (loadedPersistence.needsMigration) {
-    let migrationResult = persistenceCoordinator.flush()
-    if (!migrationResult.ok && migrationResult.kind === 'quota') {
-      clearCache()
-      migrationResult = persistenceCoordinator.retry()
-    }
+    void persistCurrentState()
   }
 
-  const retryPersistence = () =>
+  const retryPersistence = async () =>
     pendingDurabilityAction
       ? pendingDurabilityAction()
       : persistCurrentState()
@@ -1316,17 +1318,17 @@ export const useRandomanderStore = defineStore('randomander', () => {
     persistenceNotice.value = ''
   }
 
-  const addHistory = (record: PullRecord) => {
+  const addHistory = async (record: PullRecord) => {
     withPersistenceWatchSuppressed(() => {
       history.value = prependHistoryRecord(history.value, record, MAX_HISTORY)
     })
-    persistCurrentState(['history'])
+    return persistCurrentState(['history'])
   }
 
-  const saveRecord = (
+  const saveRecord = async (
     record: PullRecord,
     saveOptions: SaveRecordOptions = {}
-  ) => {
+  ): Promise<boolean> => {
     const snapshot = snapshotPullRecord(record)
     const fingerprint = getRecordFingerprint(snapshot)
     if (!fingerprint) return false
@@ -1343,7 +1345,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
         ? [snapshot, ...saved.value].slice(0, MAX_SAVED)
         : [snapshot, ...saved.value]
     })
-    if (!persistCurrentState(['saved'])) {
+    if (!(await persistCurrentState(['saved']))) {
       withPersistenceWatchSuppressed(() => {
         saved.value = previousSaved
       })
@@ -1353,7 +1355,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
     return true
   }
 
-  const saveCurrent = (saveOptions: SaveRecordOptions = {}) => {
+  const saveCurrent = async (saveOptions: SaveRecordOptions = {}) => {
     if (!hasResults.value || isCurrentSaved.value) return false
     const provenance =
       resultProvenance.value ?? provenanceFromConfig(captureRequestConfig())
@@ -1395,14 +1397,14 @@ export const useRandomanderStore = defineStore('randomander', () => {
     activePanel.value = null
   }
 
-  const removeSaved = (id: string) => {
+  const removeSaved = async (id: string) => {
     const nextSaved = saved.value.filter((record) => record.id !== id)
     if (nextSaved.length === saved.value.length) return false
     const previousSaved = saved.value
     withPersistenceWatchSuppressed(() => {
       saved.value = nextSaved
     })
-    if (!persistCurrentState(['saved'])) {
+    if (!(await persistCurrentState(['saved']))) {
       withPersistenceWatchSuppressed(() => {
         saved.value = previousSaved
       })
@@ -1412,13 +1414,13 @@ export const useRandomanderStore = defineStore('randomander', () => {
     return true
   }
 
-  const clearHistory = () => {
+  const clearHistory = async () => {
     if (history.value.length === 0) return false
     const previousHistory = history.value
     withPersistenceWatchSuppressed(() => {
       history.value = []
     })
-    if (!persistCurrentState(['history'])) {
+    if (!(await persistCurrentState(['history']))) {
       withPersistenceWatchSuppressed(() => {
         history.value = previousHistory
       })
@@ -1428,13 +1430,13 @@ export const useRandomanderStore = defineStore('randomander', () => {
     return true
   }
 
-  const clearSaved = () => {
+  const clearSaved = async () => {
     if (saved.value.length === 0) return false
     const previousSaved = saved.value
     withPersistenceWatchSuppressed(() => {
       saved.value = []
     })
-    if (!persistCurrentState(['saved'])) {
+    if (!(await persistCurrentState(['saved']))) {
       withPersistenceWatchSuppressed(() => {
         saved.value = previousSaved
       })
@@ -1448,7 +1450,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
     Object.assign(options, defaultOptions)
   }
 
-  const commitWorkflowResult = (
+  const commitWorkflowResult = async (
     workflow: ActiveDrawWorkflow,
     result: {
       cards: ScryfallCard[]
@@ -1463,7 +1465,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
     cards.value = result.choices ? [] : result.cards
     choices.value = result.choices ?? []
     sparkPalette.value = result.sparkPalette ?? null
-    addHistory(buildRecord(result.cards, result.choices, provenance))
+    await addHistory(buildRecord(result.cards, result.choices, provenance))
   }
 
   const randomize = async () => {
@@ -1499,11 +1501,11 @@ export const useRandomanderStore = defineStore('randomander', () => {
             nextChoices.push({ id: createId(), cards: [card] })
           }
         }
-        commitWorkflowResult(workflow, { cards: [], choices: nextChoices })
+        await commitWorkflowResult(workflow, { cards: [], choices: nextChoices })
       } else if (config.mode === 'partner') {
         const pair = await fetchPartnerPair(workflow)
         nextCards.push(...pair)
-        commitWorkflowResult(workflow, { cards: nextCards })
+        await commitWorkflowResult(workflow, { cards: nextCards })
       } else if (config.mode === 'commander') {
         const card = await fetchCardMatchingFilters(
           workflow,
@@ -1514,7 +1516,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
           }
         )
         nextCards.push(card)
-        commitWorkflowResult(workflow, { cards: nextCards })
+        await commitWorkflowResult(workflow, { cards: nextCards })
       } else {
         const nextSparkPalette = config.colorFilter.pickSparkPalette()
         const seenIds = new Set<string>()
@@ -1538,7 +1540,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
         } while (
           !config.colorFilter.matchesResult(nextCards, nextSparkPalette)
         )
-        commitWorkflowResult(workflow, {
+        await commitWorkflowResult(workflow, {
           cards: nextCards,
           sparkPalette: nextSparkPalette ? [...nextSparkPalette] : null,
         })
@@ -1572,7 +1574,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
       sparkPalette.value = null
       resultProvenance.value = provenance
       showingCachedData.value = workflowsUsingStaleCache.has(workflow)
-      addHistory(buildRecord(cards.value, undefined, provenance))
+      await addHistory(buildRecord(cards.value, undefined, provenance))
     } catch (error) {
       handleWorkflowError(error, workflow, 'Unable to fetch a partner.')
     } finally {
@@ -1612,7 +1614,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
       const provenance = provenanceFromConfig(workflow.config)
       resultProvenance.value = provenance
       showingCachedData.value = showingCachedData.value || workflowsUsingStaleCache.has(workflow)
-      addHistory(buildRecord([], choices.value, provenance))
+      await addHistory(buildRecord([], choices.value, provenance))
     } catch (error) {
       handleWorkflowError(error, workflow, 'Unable to fetch a partner.')
     } finally {
@@ -1634,7 +1636,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
       sparkPalette.value = null
       resultProvenance.value = provenance
       showingCachedData.value = false
-      addHistory(buildRecord(cards.value, undefined, provenance))
+      await addHistory(buildRecord(cards.value, undefined, provenance))
     } catch (error) {
       handleWorkflowError(error, workflow, 'Unable to fetch a commander.')
     } finally {
@@ -1808,7 +1810,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
     }
   }
 
-  const clearNetworkCache = () => {
+  const clearNetworkCache = async () => {
     const result = removeCache()
     if (result.ok) {
       clearMetadataMemory()
@@ -1861,7 +1863,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
     }
   }
 
-  const clearAllLocalData = () => {
+  const clearAllLocalData = async () => {
     const cacheResult = removeCache()
     if (!cacheResult.ok) {
       pendingDurabilityAction = clearAllLocalData
@@ -1871,7 +1873,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
       return false
     }
 
-    const stateResult = persistenceCoordinator?.clear() ?? {
+    const stateResult = await persistenceCoordinator?.clear() ?? {
       ok: false as const,
       kind: 'unavailable' as const,
       error: new Error('Browser persistence is unavailable.'),

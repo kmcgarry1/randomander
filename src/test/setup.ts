@@ -22,3 +22,18 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: testStorage,
 })
+
+let storageLockQueue = Promise.resolve()
+Object.defineProperty(globalThis.navigator, 'locks', {
+  configurable: true,
+  value: {
+    request: (_name: string, operation: () => unknown) => {
+      const result = storageLockQueue.then(operation)
+      storageLockQueue = result.then(
+        () => undefined,
+        () => undefined
+      )
+      return result
+    },
+  },
+})
