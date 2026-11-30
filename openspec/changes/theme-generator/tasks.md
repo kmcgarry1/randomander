@@ -28,4 +28,4 @@
 
 - [x] 4.1 Run npm run dev and exercise both scopes against live EDHREC, retry/cancel, partner replacement, comparison options, narrow screens and reduced motion; record actual browser network and accessibility outcomes.
 - [x] 4.2 Run npm run test and npm run build; verify all checks pass, including existing metadata, History, Saved and Settings behavior, and record any upstream-only limitations separately from automated results.
-- [ ] 4.3 Validate this change with openspec validate theme-generator --strict; review the final diff for relative imports, Pinia composable access, no new global CSS/dependencies or persisted-state changes, and create verified local checkpoint commits per AGENTS.md.
+- [x] 4.3 Validate this change with openspec validate theme-generator --strict; review the final diff for relative imports, Pinia composable access, no new global CSS/dependencies or persisted-state changes, and create verified local checkpoint commits per AGENTS.md.
