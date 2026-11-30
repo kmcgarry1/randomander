@@ -24,8 +24,12 @@
 
 ## 4. Integration verification
 
-- [ ] 4.0 Update production endpoint checks, CSP, deployment checks and privacy/service documentation for user-requested theme generation; verify policy tests and build, and record the owner-provided release basis without inventing permission.
+- [x] 4.0 Update production endpoint checks, CSP, deployment checks and privacy/service documentation for user-requested theme generation; verify policy tests and build, and record the owner-provided release basis without inventing permission.
 
 - [x] 4.1 Run npm run dev and exercise both scopes against live EDHREC, retry/cancel, partner replacement, comparison options, narrow screens and reduced motion; record actual browser network and accessibility outcomes.
 - [x] 4.2 Run npm run test and npm run build; verify all checks pass, including existing metadata, History, Saved and Settings behavior, and record any upstream-only limitations separately from automated results.
 - [x] 4.3 Validate this change with openspec validate theme-generator --strict; review the final diff for relative imports, Pinia composable access, no new global CSS/dependencies or persisted-state changes, and create verified local checkpoint commits per AGENTS.md.
+
+## Workflow follow-up
+
+- Resolve the release approval recorded in docs/legal-service-review.md before deployment; the owner has confirmed no explicit permission and described the limited fan-site scope. Completion of implementation tasks does not resolve this release decision.

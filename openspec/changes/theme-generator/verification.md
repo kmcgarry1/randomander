@@ -1,4 +1,4 @@
-﻿# Theme generator verification (2026-11-30)
+# Theme generator verification (2026-11-30)
 
 ## Automated checks
 
@@ -23,4 +23,4 @@ Chromium used the existing npm run dev server at localhost:5173 and npm run prev
 
 ## Release record
 
-The owner authorized production integration changes. The separately requested release basis, reviewer/source and any conditions have not yet been supplied. This is not evidence of third-party permission or legal review. Nothing was pushed or deployed.
+The owner authorized production integration changes and then confirmed that no explicit permission has been obtained, describing the project as a limited-scope fan site. This rationale is recorded, but is not evidence of third-party permission or legal review. Implementation checks are complete; release approval remains unresolved. Nothing was pushed or deployed.

@@ -1,4 +1,4 @@
-﻿# Design
+# Design
 
 ## Context
 
@@ -61,4 +61,4 @@ Implement tests before each service, state and UI slice. Add the feature without
 
 The owner selected production enablement on 2026-11-30 after reviewing the existing EDHREC build and CSP restrictions. Permit the theme adapter in production and allow https://json.edhrec.com in connect-src and deployment checks. Keep automatic post-draw metadata and deck-count filtering disabled. Update current architecture, privacy and service documentation to describe requests initiated only by Generate/Retry. Browser CORS access was verified without a proxy.
 
-Implementation authorization is recorded here; it is not evidence of third-party permission or a legal conclusion. The requested release approval basis and any conditions remain awaiting the owner's response. Do not claim that record exists or deploy this change without resolving it.
+The owner subsequently confirmed that no explicit permission has been obtained and described the project as a limited-scope fan site. That rationale is recorded in docs/legal-service-review.md without representing it as third-party permission or a legal review. Implementation authorization stands; release approval remains unresolved.
