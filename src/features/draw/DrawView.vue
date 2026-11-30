@@ -9,7 +9,6 @@ import {
 } from "vue";
 import { storeToRefs } from "pinia";
 import {
-  AdjustmentsHorizontalIcon,
   ArrowPathIcon,
   BookmarkIcon,
   ChevronDownIcon,
@@ -46,6 +45,7 @@ import type { RecoveryHint } from "../../lib/errorMessages";
 const REVEAL_TOTAL_MS = 2400;
 const REVEAL_PRELOAD_TIMEOUT_MS = 4000;
 
+const props = defineProps<{ modeRequest?: number; resultRequest?: number }>();
 const store = useRandomanderStore();
 const {
   mode,
@@ -155,10 +155,23 @@ const activeModeDescription = computed(
     "One legal commander.",
 );
 const drawControlsOpen = ref(false);
+watch(() => props.modeRequest, async () => {
+  drawControlsOpen.value = true;
+  await nextTick();
+  document.querySelector<HTMLElement>('#draw-controls-panel [aria-pressed="true"]')?.focus();
+});
 const systemReducedMotion = ref(true);
 const motionAvailable = ref(false);
 const isRevealActive = ref(false);
 const revealComplete = ref(false);
+const focusRequested = ref(false);
+watch(() => props.resultRequest, () => { focusRequested.value = true; });
+watch([revealComplete, focusRequested], async ([revealed, requested]) => {
+  if (!revealed || !requested) return;
+  await nextTick();
+  document.querySelector<HTMLElement>('[data-result-heading]')?.focus();
+  focusRequested.value = false;
+});
 const {
   target: themeTarget, restricted: themeRestricted, loading: themeLoading,
   error: themeError, available: themeAvailable, open: openTheme,
@@ -545,20 +558,7 @@ const handleErrorDismiss = async () => {
           Find a deck worth building.
         </h1>
       </div>
-      <button
-        type="button"
-        class="m3-button m3-button--tonal hidden shrink-0 sm:inline-flex"
-        @click="openOptions"
-      >
-        <AdjustmentsHorizontalIcon class="h-5 w-5" aria-hidden="true" />
-        Filters
-        <span
-          v-if="activeFilterCount"
-          class="grid min-w-6 place-items-center rounded-full bg-[var(--md-sys-color-on-secondary-container)] px-1.5 py-0.5 text-sm text-[var(--md-sys-color-secondary-container)]"
-        >
-          {{ activeFilterCount }}
-        </span>
-      </button>
+
     </header>
 
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] xl:gap-5">
@@ -588,10 +588,10 @@ const handleErrorDismiss = async () => {
             class="m3-button m3-button--text min-h-11 shrink-0 px-3 py-2 lg:hidden !text-[var(--md-sys-color-on-surface)]"
             :aria-expanded="drawControlsOpen"
             aria-controls="draw-controls-panel"
-            :aria-label="drawControlsOpen ? 'Hide draw controls' : 'Show draw controls'"
+            :aria-label="drawControlsOpen ? 'Hide modes' : 'Change mode'"
             @click="toggleDrawControls"
           >
-            {{ drawControlsOpen ? "Hide" : "Show" }}
+            {{ drawControlsOpen ? "Hide modes" : "Change mode" }}
             <component
               :is="drawControlsOpen ? ChevronUpIcon : ChevronDownIcon"
               class="h-5 w-5"
@@ -633,15 +633,19 @@ const handleErrorDismiss = async () => {
             </button>
           </div>
 
-          <div class="mt-5 border-t border-[var(--md-sys-color-outline-variant)] pt-4">
+
+        </div>
+
+          <section aria-label="Active filters" class="mt-5 border-t border-[var(--md-sys-color-outline-variant)] pt-4">
             <div class="flex items-center justify-between gap-3">
               <p class="m3-label">Active filters</p>
               <button
                 type="button"
                 class="m3-button m3-button--text min-h-11 px-2 py-1 text-sm !text-[var(--md-sys-color-on-surface)]"
+                aria-label="Filters"
                 @click="openOptions"
               >
-                Edit
+                Filters <span v-if="activeFilterCount">({{ activeFilterCount }})</span>
               </button>
             </div>
             <div v-if="filterChips.length" class="mt-3 flex flex-wrap gap-2">
@@ -652,8 +656,7 @@ const handleErrorDismiss = async () => {
             <p v-else class="mt-2 text-base text-[var(--md-sys-color-on-surface-variant)]">
               No filters applied.
             </p>
-          </div>
-        </div>
+          </section>
 
         <button
           id="draw-randomize"

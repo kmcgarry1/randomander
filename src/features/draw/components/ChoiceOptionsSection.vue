@@ -13,6 +13,7 @@ import type { CommanderChoice } from "../../../stores/randomander";
 import ExternalLinkHint from "../../../components/ExternalLinkHint.vue";
 import ManaIdentity from "../../../components/mtg/ManaIdentity.vue";
 import CardPriceBadge from "./CardPriceBadge.vue";
+import CardTextDisclosure from "./CardTextDisclosure.vue";
 import PrestigeCard from "./PrestigeCard.vue";
 
 import ThemeResultView from "./ThemeResult.vue";
@@ -81,7 +82,7 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
 <template>
   <section class="px-1 py-3 sm:px-3 sm:py-5">
     <header class="mx-auto max-w-2xl text-center">
-      <p class="m3-label">CHOICE MODE</p>
+      <p class="m3-label">Choice mode</p>
       <h2
         data-result-heading
         tabindex="-1"
@@ -95,12 +96,15 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
       <article
         v-for="(choice, choiceIndex) in choices"
         :key="choice.id"
-        class="min-w-0 rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3 sm:p-4"
+        class="lg:row-span-5 lg:grid lg:grid-rows-subgrid min-w-0 rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3 sm:p-4"
       >
         <!-- Band 1: Heading with option label and partner action -->
         <div class="flex min-h-11 flex-wrap items-start justify-between gap-3">
           <div class="min-w-0 flex-1">
             <p class="m3-label">Option {{ choiceIndex + 1 }}</p>
+          <h3 v-if="revealComplete" class="break-words text-lg font-bold leading-tight [overflow-wrap:anywhere]">
+            {{ getChoiceTitle(choice) }}
+          </h3>
           </div>
           <button
             v-if="
@@ -110,7 +114,7 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
               props.canRandomizeChoicePartner(choice.cards[0])
             "
             type="button"
-            class="m3-button m3-button--tonal min-h-10 max-w-full whitespace-normal px-3 py-2 text-center text-sm"
+            class="m3-button m3-button--tonal min-h-11 max-w-full whitespace-normal px-3 py-2 text-center text-sm"
             :disabled="isLoading"
             @click="props.onChoicePartner(choiceIndex)"
           >
@@ -121,7 +125,7 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
 
         <!-- Band 2: Card stage (images) -->
         <div
-          class="mt-4 flex min-h-[14rem] w-full min-w-0 flex-col items-center justify-center gap-4 px-1 sm:min-h-[16rem] sm:gap-3 sm:px-2"
+          class="lg:row-start-2 mt-4 flex min-h-[14rem] w-full min-w-0 flex-col items-center justify-center gap-4 px-1 sm:min-h-[16rem] sm:gap-3 sm:px-2"
           role="list"
           :aria-label="`Cards in option ${choiceIndex + 1}`"
         >
@@ -147,16 +151,15 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
         </div>
 
         <!-- Band 3: Facts (title, mana, type, price) -->
-        <div v-if="revealComplete" class="mt-5 border-t border-[var(--md-sys-color-outline-variant)] pt-4">
-          <h3 class="break-words text-lg font-bold leading-tight [overflow-wrap:anywhere]">
-            {{ getChoiceTitle(choice) }}
-          </h3>
+        <div v-if="revealComplete" class="lg:row-start-3 mt-5 border-t border-[var(--md-sys-color-outline-variant)] pt-4">
+
           <div class="mt-3 space-y-2">
             <div
               v-for="card in choice.cards"
               :key="`${choice.id}-${card.id}-summary`"
               class="flex min-w-0 flex-wrap items-center gap-2 text-sm text-[var(--md-sys-color-on-surface-variant)]"
             >
+              <p v-if="choice.cards.length > 1" class="w-full break-words text-base font-semibold [overflow-wrap:anywhere]">{{ card.name }}</p>
               <ManaIdentity :colors="card.color_identity ?? []" compact />
               <span class="min-w-0 break-words [overflow-wrap:anywhere]">
                 {{ getTypeLine(card) }}
@@ -166,12 +169,13 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
                 :provider="priceProvider"
                 :show-link="showLinks"
               />
+              <CardTextDisclosure :key="`${choice.id}-${card.id}`" :card="card" />
             </div>
           </div>
         </div>
 
         <!-- Band 4: Actions (links) -->
-        <div v-if="revealComplete && showLinks" class="mt-4 flex flex-wrap gap-1">
+        <div v-if="revealComplete && showLinks" class="lg:row-start-4 mt-4 flex flex-wrap gap-1">
           <template v-for="card in choice.cards" :key="`${choice.id}-${card.id}-links`">
             <a
               v-if="getSafeScryfallUrl(card)"
@@ -227,7 +231,7 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
             <ExternalLinkHint class="shrink-0" />
           </a>
         </div>
-        <div v-if="revealComplete" class="mt-4">
+        <div v-if="revealComplete" class="lg:row-start-5 mt-4">
           <button v-if="themeAvailable(choiceIndex)" type="button" class="m3-button m3-button--tonal max-w-full whitespace-normal" :aria-label="`Generate random theme for option ${choiceIndex + 1}`" @click="emit('generate-theme', choiceIndex)">Generate random theme</button>
           <ThemeResultView :result="themeResult?.(choiceIndex)" :show-links="showLinks" />
         </div>

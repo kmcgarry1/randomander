@@ -71,10 +71,10 @@ const handleDismiss = () => {
           <h3 class="text-sm font-semibold text-[var(--md-sys-color-on-error-container)]">
             {{ errorMessage.title }}
           </h3>
-          <p class="mt-1 text-sm leading-5 text-[var(--md-sys-color-on-error-container)] opacity-90">
+          <p class="mt-1 text-base leading-6 text-[var(--md-sys-color-on-error-container)] ">
             {{ errorMessage.description }}
           </p>
-          <p class="mt-2 text-xs leading-4 text-[var(--md-sys-color-on-error-container)] opacity-75">
+          <p class="mt-2 text-base leading-6 text-[var(--md-sys-color-on-error-container)] ">
             {{ errorMessage.userHint }}
           </p>
           <!-- Recovery Actions -->
@@ -88,7 +88,7 @@ const handleDismiss = () => {
               type="button"
               :disabled="isRecovering"
               :title="action.description"
-              class="m3-button m3-button--filled text-xs sm:text-sm"
+              class="m3-button m3-button--filled text-sm sm:text-sm"
               @click="handleRecoveryAction(action.hint)"
             >
               {{ action.label }}
@@ -116,7 +116,7 @@ const handleDismiss = () => {
           aria-hidden="true"
         />
         <div class="min-w-0 flex-1">
-          <p class="text-sm text-[var(--md-sys-color-on-primary-container)]">
+          <p class="text-base text-[var(--md-sys-color-on-primary-container)]">
             {{ successMessage }}
           </p>
         </div>

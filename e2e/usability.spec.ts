@@ -37,3 +37,19 @@ test('readable navigation and configuration controls', async ({ page }) => {
   expect(upstream.unexpectedExternalRequests).toEqual([])
 })
 
+
+test('collection restore and scrolled panel dismissal', async ({ page }) => {
+  const { createCard, cardResponse } = await import('./fixtures/upstream')
+  const upstream = await installMockedUpstream(page, [cardResponse(createCard('Readable stored commander'))])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Randomize', exact: true }).click()
+  await page.getByRole('button', { name: 'Save pull', exact: true }).click()
+  await page.getByRole('button', { name: 'Saved', exact: true }).filter({ visible: true }).click()
+  await page.getByRole('button', { name: 'View pull: Readable stored commander', exact: true }).click()
+  await expect(page.locator('[data-result-heading]')).toBeFocused()
+  expect(upstream.scryfallRequests).toHaveLength(1)
+  await page.getByRole('button', { name: 'Settings', exact: true }).filter({ visible: true }).click()
+  await page.getByRole('dialog').evaluate(el => el.scrollTop = el.scrollHeight)
+  await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeInViewport()
+})

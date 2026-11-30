@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, type Component } from "vue";
+import { computed, ref, defineAsyncComponent, type Component } from "vue";
 import { storeToRefs } from "pinia";
 import {
-  AdjustmentsHorizontalIcon,
   BookmarkIcon,
   ClockIcon,
   Cog6ToothIcon,
@@ -35,6 +34,8 @@ const OptionsModal = defineAsyncComponent(
 
 useTheme();
 
+const modeRequest = ref(0);
+const resultRequest = ref(0);
 const store = useRandomanderStore();
 const {
   activePanel,
@@ -120,15 +121,6 @@ const openDestination = (destination: Destination, event?: MouseEvent) => {
 
 const closePanel = () => store.closePanel();
 
-const openOptions = (event: MouseEvent) => {
-  document
-    .querySelectorAll<HTMLElement>('[data-options-invoker="true"]')
-    .forEach((element) => element.removeAttribute("data-options-invoker"));
-  if (event.currentTarget instanceof HTMLElement) {
-    event.currentTarget.dataset.optionsInvoker = "true";
-  }
-  store.openOptions();
-};
 </script>
 
 <template>
@@ -196,14 +188,7 @@ const openOptions = (event: MouseEvent) => {
         >R</span>
         <span class="block min-w-0 truncate text-base font-bold leading-tight">Randomander</span>
       </button>
-      <button
-        type="button"
-        class="m3-icon-button"
-        aria-label="Filters"
-        @click="openOptions"
-      >
-        <AdjustmentsHorizontalIcon class="h-6 w-6" aria-hidden="true" />
-      </button>
+
     </header>
 
     <aside
@@ -257,7 +242,7 @@ const openOptions = (event: MouseEvent) => {
     </aside>
 
     <main class="min-h-screen pb-44 sm:ml-28 sm:pb-0">
-      <DrawView />
+      <DrawView :mode-request="modeRequest" :result-request="resultRequest" />
     </main>
 
     <nav
@@ -315,7 +300,7 @@ const openOptions = (event: MouseEvent) => {
       :aria-hidden="isLoading ? 'true' : undefined"
       @close="closePanel"
     >
-      <HistoryView panel />
+      <HistoryView panel @view-pull="resultRequest++" />
     </SupportPanel>
     <SupportPanel
       v-else-if="activePanel === 'saved'"
@@ -324,10 +309,11 @@ const openOptions = (event: MouseEvent) => {
       :aria-hidden="isLoading ? 'true' : undefined"
       @close="closePanel"
     >
-      <SavedView panel />
+      <SavedView panel @view-pull="resultRequest++" />
     </SupportPanel>
 
     <OptionsModal
+      @change-mode="modeRequest++"
       v-if="isOptionsOpen"
       :inert="isLoading ? true : undefined"
       :aria-hidden="isLoading ? 'true' : undefined"

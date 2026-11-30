@@ -24,8 +24,8 @@ const openOptions = async (page: Page) => {
 
 const selectMode = async (page: Page, mode: string) => {
   const { dialog } = await openOptions(page)
-  await dialog.getByRole('button', { name: new RegExp(`^${mode}`, 'i') }).click()
-  await dialog.getByRole('button', { name: 'Done' }).click()
+  await dialog.getByRole('button', { name: 'Change mode', exact: true }).click()
+  await page.getByRole('group', { name: 'Draw mode', exact: true }).getByRole('button', { name: mode, exact: true }).click()
   await expect(dialog).toBeHidden()
 }
 
@@ -178,9 +178,9 @@ test('persists, reloads, and restores a saved pull in native Web Storage', async
   await page.reload()
   await page.getByRole('button', { name: 'Saved', exact: true }).click()
   const savedDialog = page.getByRole('dialog', { name: 'Saved pulls' })
-  await expect(savedDialog.getByText(savedCard.name, { exact: true })).toBeVisible()
+  await expect(savedDialog.getByRole('heading', { name: savedCard.name, level: 3 })).toBeVisible()
   await expect(savedDialog.getByLabel('Saved pull count')).toContainText('1 saved')
-  await savedDialog.getByRole('button', { name: 'Load' }).click()
+  await savedDialog.getByRole('button', { name: /^View pull:/ }).click()
   await expect(savedDialog).toBeHidden()
   await expectResult(page, savedCard.name)
 

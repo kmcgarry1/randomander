@@ -85,7 +85,7 @@ describe("responsive and image-integrity contracts", () => {
     ).toHaveClass("object-contain");
   });
 
-  it("explains all draw modes in the initial result surface", () => {
+  it("provides concise initial guidance without duplicate mode cards", () => {
     render(HeroStage, {
       props: {
         heroCards: [],
@@ -93,15 +93,8 @@ describe("responsive and image-integrity contracts", () => {
       },
     });
 
-    const guide = screen.getByRole("list", { name: "Draw mode guide" });
-    expect(within(guide).getByText("Commander")).toBeInTheDocument();
-    expect(within(guide).getByText("One legal commander.")).toBeInTheDocument();
-    expect(within(guide).getByText("Partner pair")).toBeInTheDocument();
-    expect(within(guide).getByText("A legal partner pair.")).toBeInTheDocument();
-    expect(within(guide).getByText("3-card spark")).toBeInTheDocument();
-    expect(
-      within(guide).getByText("Three Commander-legal cards."),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Draw mode guide" })).not.toBeInTheDocument();
+    expect(screen.getByText(/use Randomize to draw it/)).toBeInTheDocument();
   });
 
   it("renders an unavailable label instead of an invalid EDHREC link", () => {

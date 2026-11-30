@@ -3,10 +3,11 @@ import { computed, type PropType } from "vue";
 import { SparklesIcon } from "@heroicons/vue/24/outline";
 import type { PriceProvider, ScryfallCard } from "../../../lib/scryfall";
 import { getTypeLine, isBackgroundCard } from "../../../lib/scryfall";
-import { modes, type Mode } from "../../../stores/randomander";
+import { type Mode } from "../../../stores/randomander";
 import ExternalLinkHint from "../../../components/ExternalLinkHint.vue";
 import ManaIdentity from "../../../components/mtg/ManaIdentity.vue";
 import CardPriceBadge from "./CardPriceBadge.vue";
+import CardTextDisclosure from "./CardTextDisclosure.vue";
 import PrestigeCard from "./PrestigeCard.vue";
 
 import ThemeResultView from "./ThemeResult.vue";
@@ -44,9 +45,9 @@ const layoutVariant = computed(() => {
 });
 
 const eyebrow = computed(() => {
-  if (props.mode === "partner") return "PARTNER PAIR";
-  if (props.mode === "spark") return "THREE-CARD SPARK";
-  return "COMMAND ZONE";
+  if (props.mode === "partner") return "Partner pair";
+  if (props.mode === "spark") return "Three-card spark";
+  return "Command zone";
 });
 
 const placeholderTitle = computed(() => {
@@ -55,27 +56,10 @@ const placeholderTitle = computed(() => {
   return "Draw a commander";
 });
 
-const listClasses = computed(() => {
-  if (layoutVariant.value === "single") return "flex justify-center";
-  if (layoutVariant.value === "dual") {
-    return "flex flex-wrap items-end justify-center gap-3 sm:gap-5";
-  }
-  return "grid grid-cols-3 items-end justify-center gap-2 sm:gap-4";
-});
-
-const cardFrameClass = (index: number) => {
-  if (layoutVariant.value === "single") {
-    return "min-w-0 w-full max-w-[17rem] sm:max-w-[20rem]";
-  }
-  if (layoutVariant.value === "dual") {
-    return index === 0
-      ? "min-w-0 w-full max-w-[9.6rem] sm:max-w-[14rem] lg:max-w-[15rem] sm:translate-y-3 sm:-rotate-2"
-      : "min-w-0 w-full max-w-[9.6rem] sm:max-w-[14rem] lg:max-w-[15rem] sm:rotate-2";
-  }
-  return index === 1
-    ? "relative z-10 min-w-0 w-full max-w-[12rem] sm:max-w-[14rem]"
-    : "min-w-0 w-full max-w-[10rem] translate-y-2 sm:max-w-[12rem] sm:translate-y-5";
-};
+const listClasses = computed(() => layoutVariant.value === "single"
+  ? "flex justify-center"
+  : "grid grid-cols-1 items-start justify-items-center gap-6 sm:grid-cols-2 xl:grid-cols-3");
+const cardFrameClass = () => "min-w-0 w-full max-w-xs";
 
 const edhrecLinkText = computed(() => {
   if (props.heroCards.length === 2) return "EDHREC pair";
@@ -89,6 +73,13 @@ const edhrecLinkText = computed(() => {
     <p class="m3-label">{{ eyebrow }}</p>
 
     <div v-if="displayCards.length" class="mt-4 sm:mt-6">
+      <div v-if="revealComplete" class="mb-6">          <h2
+            data-result-heading
+            tabindex="-1"
+            class="break-words text-[clamp(1.9rem,5vw,3rem)] leading-[1.04] tracking-normal [overflow-wrap:anywhere]"
+          >
+            {{ heroCardName }}
+          </h2></div>
       <div
         :class="listClasses"
         role="list"
@@ -97,7 +88,7 @@ const edhrecLinkText = computed(() => {
         <article
           v-for="(card, index) in displayCards"
           :key="card.id"
-          :class="cardFrameClass(index)"
+          :class="cardFrameClass()"
           role="listitem"
         >
           <PrestigeCard
@@ -108,36 +99,21 @@ const edhrecLinkText = computed(() => {
             :total="displayCards.length"
             :total-duration-ms="revealDurationMs"
           />
+          <div v-if="revealComplete" class="mt-4 space-y-3 text-left">
+            <h3 v-if="displayCards.length > 1" class="break-words text-lg font-semibold [overflow-wrap:anywhere]">{{ card.name }}</h3>
+            <div class="flex flex-wrap items-center gap-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+              <ManaIdentity :colors="card.color_identity ?? []" compact />
+              <span class="break-words [overflow-wrap:anywhere]">{{ getTypeLine(card) }}</span>
+              <CardPriceBadge :card="card" :provider="priceProvider" :show-link="showLinks" />
+            </div>
+            <CardTextDisclosure :key="card.id" :card="card" />
+          </div>
         </article>
       </div>
 
       <div class="mx-auto mt-6 max-w-2xl sm:mt-8" aria-live="polite">
         <template v-if="revealComplete">
-          <h2
-            data-result-heading
-            tabindex="-1"
-            class="break-words text-[clamp(1.9rem,5vw,3rem)] leading-[1.04] tracking-normal [overflow-wrap:anywhere]"
-          >
-            {{ heroCardName }}
-          </h2>
 
-          <div class="mt-4 flex flex-wrap items-start justify-center gap-x-4 gap-y-3">
-            <div
-              v-for="card in displayCards"
-              :key="`${card.id}-identity`"
-              class="flex min-w-0 max-w-full flex-wrap items-center justify-center gap-2 text-sm text-[var(--md-sys-color-on-surface-variant)]"
-            >
-              <ManaIdentity :colors="card.color_identity ?? []" compact />
-              <span class="max-w-xs break-words text-left [overflow-wrap:anywhere]">
-                {{ getTypeLine(card) }}
-              </span>
-              <CardPriceBadge
-                :card="card"
-                :provider="priceProvider"
-                :show-link="showLinks"
-              />
-            </div>
-          </div>
 
           <div v-if="showLinks" class="mt-5 flex flex-wrap justify-center gap-2">
             <a
@@ -188,25 +164,7 @@ const edhrecLinkText = computed(() => {
       <p class="mx-auto mt-2 max-w-xl text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]">
         Pick the kind of idea you want, then use Randomize to draw it.
       </p>
-      <ul
-        class="mx-auto mt-5 grid max-w-2xl gap-2 text-left sm:grid-cols-3"
-        aria-label="Draw mode guide"
-      >
-        <li
-          v-for="option in modes"
-          :key="option.id"
-          class="min-w-0 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] p-3"
-        >
-          <span class="block break-words text-sm font-bold">
-            {{ option.label }}
-          </span>
-          <span
-            class="mt-1 block break-words text-sm leading-5 text-[var(--md-sys-color-on-surface)]"
-          >
-            {{ option.description }}
-          </span>
-        </li>
-      </ul>
+
     </div>
     <div v-if="revealComplete" class="mt-4">
       <button v-if="themeAvailable" type="button" class="m3-button m3-button--tonal" @click="emit('generate-theme')">Generate random theme</button>

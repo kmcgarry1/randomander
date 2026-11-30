@@ -72,8 +72,8 @@ describe("ChoiceOptionsSection reveal gating", () => {
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(
       "Compare commanders"
     );
-    expect(screen.getByText("Public Commander One")).toBeInTheDocument();
-    expect(screen.getByText("Public Commander Two")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Public Commander One", level: 3 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Public Commander Two", level: 3 })).toBeInTheDocument();
     expect(screen.getAllByRole("link")).toHaveLength(4);
   });
 
@@ -95,7 +95,7 @@ describe("ChoiceOptionsSection reveal gating", () => {
     });
 
     expect(screen.queryByText(/Scryfall/)).not.toBeInTheDocument();
-    expect(screen.getByText("Commander")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Commander", level: 3 })).toBeInTheDocument();
   });
 
   it("renders paired option titles correctly when revealed", () => {
@@ -229,7 +229,7 @@ describe("ChoiceOptionsSection reveal gating", () => {
       },
     });
 
-    expect(screen.getByText("Commander")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Commander", level: 3 })).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByText(/EDHREC pair/)).not.toBeInTheDocument();
   });
@@ -253,7 +253,7 @@ describe("ChoiceOptionsSection reveal gating", () => {
       },
     });
 
-    expect(screen.getByText("Commander")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Commander", level: 3 })).toBeInTheDocument();
     // Price badge is rendered but content varies by card data
   });
 });

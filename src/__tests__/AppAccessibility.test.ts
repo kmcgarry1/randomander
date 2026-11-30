@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe("page hierarchy and panel navigation", () => {
-  it("exposes one page h1 and a complete initial draw-mode guide", () => {
+  it("exposes one page h1 and a single actionable mode selector", () => {
     renderApp();
 
     const headings = screen.getAllByRole("heading", { level: 1 });
@@ -28,12 +28,9 @@ describe("page hierarchy and panel navigation", () => {
     expect(headings[0]).toHaveTextContent("Find a deck worth building.");
     expect(headings[0]).not.toHaveClass("hidden", "sr-only");
 
-    const guide = screen.getByRole("list", { name: "Draw mode guide" });
-    expect(within(guide).getByText("One legal commander.")).toBeInTheDocument();
-    expect(within(guide).getByText("A legal partner pair.")).toBeInTheDocument();
-    expect(
-      within(guide).getByText("Three Commander-legal cards."),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Draw mode guide" })).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Draw mode" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change mode", exact: true })).toBeInTheDocument();
   });
 
   it("focuses every panel safely and gives empty collections a direct Draw route", async () => {
@@ -150,7 +147,21 @@ describe("page hierarchy and panel navigation", () => {
 
     await user.keyboard("{Escape}");
     expect(
-      await screen.findByRole("heading", { name: "Reveal Stays Concealed" }),
+      await screen.findByRole("heading", { name: "Reveal Stays Concealed", level: 2 }),
     ).toBeInTheDocument();
   });
 });
+
+ it("returns from Filters to the selected mode without changing filters", async () => {
+    const pinia = createPinia(); setActivePinia(pinia);
+    const store = useRandomanderStore(); renderApp(pinia);
+    const user = userEvent.setup();
+    await user.click(screen.getAllByRole("button", { name: "Filters", exact: true })[0]!);
+    const dialog = await screen.findByRole("dialog", { name: "Randomizer options" });
+    await user.click(within(dialog).getByRole("button", { name: "White", exact: true }));
+    expect(store.options.selectedColors).toEqual(["W"]);
+    await user.click(within(dialog).getByRole("button", { name: "Change mode", exact: true }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Commander", exact: true })).toHaveFocus());
+    expect(store.options.selectedColors).toEqual(["W"]);
+    expect(screen.getByRole("region", { name: "Active filters" })).toHaveTextContent("White");
+  });

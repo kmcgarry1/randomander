@@ -1,17 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { inject, computed, ref } from "vue";
 import { storeToRefs } from "pinia";
 import {
   ArrowRightIcon,
-  BanknotesIcon,
-  BoltIcon,
   CheckIcon,
-  CircleStackIcon,
-  ClockIcon,
   ComputerDesktopIcon,
-  EyeIcon,
   MoonIcon,
-  PaintBrushIcon,
   SparklesIcon,
   SunIcon,
   TrashIcon,
@@ -28,6 +22,7 @@ import { PRICE_PROVIDERS } from "../../lib/scryfall";
 import ExternalLinkHint from "../../components/ExternalLinkHint.vue";
 import ConfirmationDialog from "../../components/layout/ConfirmationDialog.vue";
 
+const panelHeaderAvailable = inject("supportPanelHeader", false);
 const props = withDefaults(
   defineProps<{
     panel?: boolean;
@@ -172,13 +167,8 @@ const closeSettings = () => {
       props.panel ? '' : 'mt-6',
     ]"
   >
+    <Teleport defer to="#support-panel-header" :disabled="!props.panel || !panelHeaderAvailable">
     <header class="flex items-start gap-3 px-1 sm:items-center sm:gap-4">
-      <div
-        class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-[1rem_1rem_1rem_0.4rem] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] sm:flex"
-        aria-hidden="true"
-      >
-        <PaintBrushIcon class="h-6 w-6" />
-      </div>
 
       <div class="min-w-0 flex-1">
         <h2
@@ -198,6 +188,7 @@ const closeSettings = () => {
         {{ props.panel ? "Close" : "Done" }}
       </button>
     </header>
+    </Teleport>
 
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <section
@@ -205,12 +196,6 @@ const closeSettings = () => {
         aria-labelledby="settings-theme-title"
       >
         <div class="flex items-start gap-3">
-          <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem_1rem_1rem_0.35rem] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
-            aria-hidden="true"
-          >
-            <PaintBrushIcon class="h-5 w-5" />
-          </div>
           <div>
             <h3
               id="settings-theme-title"
@@ -241,12 +226,6 @@ const closeSettings = () => {
         aria-labelledby="settings-display-title"
       >
         <div class="flex items-start gap-3 p-4 pb-3 sm:p-6 sm:pb-4">
-          <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem_1rem_1rem_0.35rem] bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
-            aria-hidden="true"
-          >
-            <EyeIcon class="h-5 w-5" />
-          </div>
           <div>
             <h3
               id="settings-display-title"
@@ -309,12 +288,6 @@ const closeSettings = () => {
         aria-labelledby="settings-performance-title"
       >
         <div class="flex items-start gap-3 p-4 pb-3 sm:p-6 sm:pb-4">
-          <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem_1rem_1rem_0.35rem] bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]"
-            aria-hidden="true"
-          >
-            <BoltIcon class="h-5 w-5" />
-          </div>
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3
@@ -385,12 +358,6 @@ const closeSettings = () => {
         aria-labelledby="settings-prices-title"
       >
         <div class="flex items-start gap-3 p-4 pb-3 sm:p-6 sm:pb-4">
-          <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem_1rem_1rem_0.35rem] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
-            aria-hidden="true"
-          >
-            <BanknotesIcon class="h-5 w-5" />
-          </div>
           <div>
             <h3
               id="settings-prices-title"
@@ -439,12 +406,6 @@ const closeSettings = () => {
         aria-labelledby="settings-cache-title"
       >
         <div class="flex items-start gap-3 p-4 pb-3 sm:p-6 sm:pb-4">
-          <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem_1rem_1rem_0.35rem] bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
-            aria-hidden="true"
-          >
-            <CircleStackIcon class="h-5 w-5" />
-          </div>
           <div>
             <h3
               id="settings-cache-title"
@@ -544,12 +505,6 @@ const closeSettings = () => {
         class="m3-card m3-card--filled flex flex-col gap-5 p-4 sm:flex-row sm:items-center sm:p-6 lg:col-span-2"
         aria-labelledby="settings-history-title"
       >
-        <div
-          class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.1rem_1.1rem_1.1rem_0.4rem] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
-          aria-hidden="true"
-        >
-          <ClockIcon class="h-6 w-6" />
-        </div>
         <div class="min-w-0 flex-1">
           <h3
             id="settings-history-title"

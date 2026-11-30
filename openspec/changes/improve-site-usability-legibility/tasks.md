@@ -9,14 +9,14 @@
 
 ## 2. Mode and filter discovery (P1; U2, U5, U6)
 
-- [ ] 2.1 Update Draw/Options component tests and Playwright mode-selection helpers first for Change mode, visible filter summary, immediate filter changes, Reset filters, and the Filters-to-Draw focus handoff; verify new behavior assertions fail on the old UI.
-- [ ] 2.2 Implement the compact selected-mode summary, labeled Filters/count, and Change mode disclosure; remove the duplicate empty-state mode guide and verify first-draw and returning-with-filters scenarios at 320px and 390px.
-- [ ] 2.3 Replace the full mode selector in OptionsModal with current-mode context and a Change mode handoff; group relevant controls, clarify Color matching, and retain normalization/Done behavior; verify updated component and browser flow tests pass for every mode.
-- [ ] 2.4 Document the new mode/filter path and capture desktop/phone evidence in the implementation review; verify keyboard focus returns to the intended mode and filters remain visible when the selector is collapsed.
+- [x] 2.1 Update Draw/Options component tests and Playwright mode-selection helpers first for Change mode, visible filter summary, immediate filter changes, Reset filters, and the Filters-to-Draw focus handoff; verify new behavior assertions fail on the old UI.
+- [x] 2.2 Implement the compact selected-mode summary, labeled Filters/count, and Change mode disclosure; remove the duplicate empty-state mode guide and verify first-draw and returning-with-filters scenarios at 320px and 390px.
+- [x] 2.3 Replace the full mode selector in OptionsModal with current-mode context and a Change mode handoff; group relevant controls, clarify Color matching, and retain normalization/Done behavior; verify updated component and browser flow tests pass for every mode.
+- [x] 2.4 Document the new mode/filter path and capture desktop/phone evidence in the implementation review; verify keyboard focus returns to the intended mode and filters remain visible when the selector is collapsed.
 
 ## 3. Readable results and card text (P1; U3, U4)
 
-- [ ] 3.1 Extend CardRulesText and reveal-gating tests first for per-card disclosures, missing rules/images, all faces, independent option state, and reset on replacement; verify the missing integration is detected before implementation.
+- [x] 3.1 Extend CardRulesText and reveal-gating tests first for per-card disclosures, missing rules/images, all faces, independent option state, and reset on replacement; verify the missing integration is detected before implementation.
 - [ ] 3.2 Integrate native Card text disclosures into HeroStage and ChoiceOptionsSection using the existing CardRulesText component; verify no identity is exposed before reveal and completion, Skip reveal, and reduced-motion paths produce equivalent results.
 - [ ] 3.3 Move HeroStage result identity before artwork, associate facts with each card, and stack phone pair/spark groups; verify 320/390px long-name fixtures and 1440px mixed comparisons preserve complete images, option alignment, and independent face controls.
 - [ ] 3.4 Clarify result action grouping and mobile scroll clearance without adding fixed UI; verify Save, eligible partner actions, theme generation, links, and disclosures remain reachable by keyboard above the fixed draw/navigation area.
