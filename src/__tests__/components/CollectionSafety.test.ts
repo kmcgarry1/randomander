@@ -284,7 +284,7 @@ describe("History and Saved destructive-action safety", () => {
     expect(
       screen.getByRole("button", { name: /pull saved/i }),
     ).toBeDisabled();
-    expect(screen.getByText(/saved card draw-candidate and removed the oldest saved pull/i)).toHaveAttribute("role", "status");
+    expect(screen.getByRole("status", { name: "Notifications" })).toHaveTextContent(/saved card draw-candidate and removed the oldest saved pull/i);
     await waitFor(() =>
       expect(screen.getByRole("button", { name: /^randomize$/i })).toHaveFocus(),
     );
