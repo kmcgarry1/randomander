@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { cardResponse, createCard, installMockedUpstream } from './fixtures/upstream'
 
 for (const mode of ['Commander', 'Partner pair', '3-card spark']) {
-  test(`readable ${mode} result evidence`, async ({ page, browserName }, testInfo) => {
+  test(`readable ${mode} result evidence`, async ({ page }, testInfo) => {
     test.setTimeout(90_000)
     const cards = mode === 'Partner pair'
       ? [createCard('Captain', { oracle_text: 'Choose a Background' }), createCard('Background', { type_line: 'Legendary Enchantment - Background' })]
