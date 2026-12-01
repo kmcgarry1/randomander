@@ -2,30 +2,29 @@
 
 ## Why
 
-Browser checks frequently interrupt delivery and mix intermittent timing failures with persistent accessibility failures. Recent CI evidence shows both kinds; an overhaul should make failures reproducible and actionable while retaining the browser coverage that catches real defects.
+Recurring E2E failures disrupt CI and make its results difficult to trust. The goal is to resolve the observed failures with evidence-backed fixes while retaining detection of real accessibility and application defects.
 
 ## What Changes
 
-- Keep Playwright and Vitest, but assign each behavior to its appropriate layer: domain and timing permutations in Vitest, compact user journeys in Playwright, and independently parameterized layout/accessibility evidence in dedicated browser suites.
-- Run browser gates against a fresh production build served by a dedicated, strictly bound preview server. Stop implicitly reusing developer servers.
-- Consolidate setup into per-test fixtures with explicit request matching, deterministic assets and state, bounded deferred-response cleanup, and automatic network-contract verification.
-- Replace immediate geometry/style samples and multi-scenario loops with observable readiness checks, atomic measurements, real keyboard navigation, and independently reported cases.
-- Retain desktop Chromium/Firefox/WebKit and mobile Chromium/WebKit functional coverage. Separate expensive evidence collection from functional checks without making accessibility assertions optional.
-- Add structured first-attempt results, failure classification, and a repeatability gate. Retries collect diagnostic evidence and do not convert flaky failures into a clean gate.
-- Preserve existing accessibility limits, responsive coverage, production policy, persistence behavior, and release gates. Confirmed product defects remain blockers and receive focused fixes under their existing requirements.
+- Reproduce and classify the observed WebKit control-height and Firefox focus/scroll failures against the relevant revision and CI environment.
+- Correct test synchronization or assertions where they measure transient state or simulate the wrong interaction.
+- Fix demonstrated application defects under existing requirements, with focused regression coverage.
+- Split only affected compound tests where shared state or scenario coupling contributes to failures or prevents useful diagnosis.
+- Repeat affected cases without retries, then verify the complete existing browser matrix and actual CI results.
+- Retain current browser coverage, accessibility thresholds, mock-only networking, release gates, and CI retry policy.
 
 ## Capabilities
 
 ### New Capabilities
 
-None. This change reorganizes test tooling and delivery evidence, not application behavior.
+None.
 
 ### Modified Capabilities
 
-None. `skip_specs: true` explicitly omits delta specs. Existing comparison and usability contracts remain authoritative; a test failure does not authorize weakening them.
+None. Existing behavior contracts remain authoritative. The existing `skip_specs: true` declaration remains appropriate for test corrections and repairs that restore conformance to those contracts.
 
 ## Impact
 
-Primary areas: `playwright.config.ts`, `e2e/fixtures/upstream.ts`, the four current E2E spec files, `package.json`, test tooling scripts, `.github/workflows/ci.yaml`, `.github/workflows/release.yaml`, and testing/troubleshooting documentation. Existing Vitest service, store, component, and accessibility tests provide the lower-level coverage base.
+Expected edits during implementation are concentrated in `e2e/usability.spec.ts`, `e2e/result-legibility.spec.ts`, and the specific application components/styles implicated by reproduction. Existing fixtures or configuration may receive small corrections only when evidence identifies them as a cause.
 
-No framework replacement, new heavy dependency, live-service testing, new product feature, or broad application refactor is proposed. Any minimal application fixes must address a reproduced violation of an existing contract and carry regression coverage. This proposal itself changes planning files only.
+A custom runner, production-preview migration, broad fixture replacement, suite-wide reorganization, new reporting infrastructure, and stricter retry policy are deferred. They are not prerequisites for completion. No dependencies or product requirements are changed by this plan.

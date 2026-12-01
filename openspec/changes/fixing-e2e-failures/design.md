@@ -2,95 +2,70 @@
 
 ## Context
 
-See proposal.md for motivation. Inspection was read-only outside this change. No new E2E run was performed during planning; the ignored local `.last-run.json` reports a pass but does not establish a first-attempt reliability rate.
+The user's confirmed goal is resolving CI failures. This design prioritizes the observed failures rather than committing to a testing-architecture overhaul. No new E2E execution has occurred during planning.
 
-### Observed evidence
+### Evidence already inspected
 
-- [CI run 46641663736](https://github.com/kmcgarry1/randomander/actions/runs/46641663736/job/142622125388), commit `12de02f`: 82 cases, 79 passed, 2 flaky, 1 failed, 5.5 minutes. Firefox first attempts failed on a Spark control at y=-634.5 and a forced-colors outline reported as `none`; retries passed. WebKit control height was 43.119995px against 44px on both attempts. Both Node verification jobs passed.
-- [CI run 46631693802](https://github.com/kmcgarry1/randomander/actions/runs/46631693802/job/142587609506), commit `f4411f0`: 76 passed, 1 flaky, 5 failed, 5.1 minutes. Failures concentrated in WebKit result evidence, including geometry and axe assertions. Different commits prevent interpreting these two runs as a controlled flake-rate comparison.
-- `result-legibility.spec.ts` loops modes, widths, themes, focus checks, screenshots, and axe scans inside long tests. Most evidence runs in all five general projects because only one title pattern selects the dedicated responsive projects. `release-smoke.spec.ts` combines all three draw modes in one journey and has a large responsive case mixing backdrop, layout, and card-face checks.
-- Some geometry is sampled immediately after focus or resizing. `usability.spec.ts` checks visibility then takes a single rectangle sample; visibility does not establish completion of a modal transform. The 43.12px measurement equals 44px multiplied by 0.98, matching the modal entry scale in `src/style.css`; animation sampling is a hypothesis, not a proven diagnosis.
-- `upstream.ts` already intercepts external traffic and provides deferred responses, but Scryfall uses one FIFO queue independent of query intent, all EDHREC endpoints receive the same payload, and cleanup/assertions are caller-managed. Some callers omit isolation assertions. Exhaustion returns HTTP 500 and can be mistaken for an intentional application failure.
-- Local Playwright reuses a server on port 4173; CI starts Vite dev with a lock bypass. A stale server is a local reproducibility risk, not an observed cause of the reviewed CI failures.
-- Vitest already covers HTTP deadlines, workflow cancellation, recovery, storage, pairing, reveal gating, and component semantics. jsdom cannot replace native focus, layout, hit testing, or actual browser storage evidence.
+- [CI run 46641663736](https://github.com/kmcgarry1/randomander/actions/runs/46641663736/job/142622125388), revision `12de02f`: 79 passed, 2 flaky, 1 failed across 82 cases. Firefox Spark focus clearance sampled y=-634.5; forced-colors focus sampled outline `none`. Both passed on retry. WebKit control height measured 43.119995px against 44px on both attempts. Both Node verification jobs passed.
+- [CI run 46631693802](https://github.com/kmcgarry1/randomander/actions/runs/46631693802/job/142587609506), revision `f4411f0`: 76 passed, 1 flaky, 5 failed, concentrated in WebKit result geometry and axe checks. These runs used different revisions and do not establish a controlled flake rate.
+- `usability.spec.ts` takes an immediate rectangle sample after visibility. The observed 43.12px equals 44px multiplied by the 0.98 modal entry scale in `src/style.css`. Sampling during animation is a hypothesis; repeated failure alone does not establish whether the defect is in the test or UI.
+- `result-legibility.spec.ts` combines viewport/theme loops with focus, geometry, screenshots, and axe checks. Some geometry is read immediately after resizing or programmatic focus. The test uses a fixed y=64 boundary.
+- The suite already mocks upstream dependencies. FIFO routing and local server reuse are potential risks, but neither was established as a cause of the reviewed CI failures.
 
 ## Goals / Non-Goals
 
-**Goals:** Reproduce failures with a named scenario and environment; preserve browser-specific defect detection; enforce isolation centrally; separate first-attempt reliability from eventual success; keep failures small enough to diagnose from one trace.
+**Goals:** Resolve the identified CI failures, distinguish incorrect test observations from genuine product defects, preserve coverage, and demonstrate repeatability in the CI environment.
 
-**Non-Goals:** Replace Playwright, introduce a hosted visual service or component-test framework, weaken 44px/contrast/focus requirements, add arbitrary sleeps, broadly disable animations or assertions, or call live services. Root-text enlargement remains distinct from true browser zoom and manual assistive-technology evidence.
+**Non-Goals:** A new runner, production-server migration, fixture framework, suite-wide restructuring, reporting service, browser-matrix reduction, stricter retry policy, or new application requirements. Broader infrastructure changes need causal evidence and a separately agreed scope.
 
 ## Decisions
 
-### 1. Keep the toolchain and partition by responsibility
+### 1. Diagnose the known failures first
 
-Use the existing Vitest/Testing Library and Playwright dependencies. Organize browser tests into functional journeys, layout/accessibility assertions, and evidence captures with explicit file/project selection rather than title substring routing.
+Begin with the current relevant CI failure logs and record the tested revision, engine, attempt, assertion, and artifacts. Compare current source with the cited revisions before reproducing; an older signature may already have changed.
 
-| Layer | Coverage and execution |
-| --- | --- |
-| Vitest | Exhaustive query, retry, deadline, cancellation, storage-envelope, and reveal-state permutations; extend existing tests where a migrated assertion lacks equivalent coverage. |
-| Browser journeys | Independent Commander/Partner/Spark draws, comparison and face independence, save/reload/restore, filter handoff, error recovery, cancel/retry, theme generation, storage warning, and modal keyboard behavior on all five current desktop/phone projects for every PR and release. |
-| Browser layout/accessibility | Named cases with fresh context per viewport/theme/font/state. Retain typography, 44px hit areas, focus clearance, axe, card ordering, overflow, and forced-colors checks on supported engines. Preserve existing Chromium/WebKit exact-width evidence and keep Firefox coverage for its observed focus regressions. Run as a separate required PR/release job. |
-| Evidence captures | Reuse the same fixtures and cases to attach representative screenshots/measurements; full captures run for releases and on demand. Screenshot collection alone is not an assertion or a reason to duplicate entire functional journeys. |
+Reproduce the WebKit target-size case and Firefox Spark/forced-colors cases with existing Playwright commands, zero retries, and two workers as in CI. Capture target and ancestor transforms/animations, related rectangles in one sample, active element, effective styles, and scrolling state. Use a one-worker run only to investigate a suspected concurrency effect.
 
-Create an old-to-new coverage table before removing any existing case. Cover every existing unique engine/viewport/state assertion; consolidate duplicate contexts with identical effective settings. Preserve 320/375/390 narrow layouts, 768/1440 layouts, both themes, and 100%/200% root text where currently exercised, plus the 20px font evidence. Do not silently drop unsupported media emulation: document which engine supports it and retain actual keyboard/focus assertions across all engines.
+Classify each signature as a test defect, product defect, environment/fixture defect, or unresolved. If it cannot be reproduced, retain that uncertainty and inspect CI traces; do not mark it fixed based on one passing local run. Broaden investigation only to failures that remain in the full matrix.
 
-Alternative: Chromium-only PR checks would reduce work but conceal exactly the Firefox/WebKit failures observed. Replacing the runner adds migration cost without fixing synchronization or coverage design.
+Alternative: rebuilding the harness first would delay addressing the known failures without proving that the harness caused them.
 
-### 2. Serve the built application with explicit ownership
+### 2. Make the smallest correction supported by evidence
 
-Use a small cross-platform Node runner to build once per invocation, launch Playwright against `vite preview` with host 127.0.0.1 and a dedicated configurable strict port, and disable server reuse. A port collision fails with an actionable diagnostic; never kill an unrelated process or silently choose another port. Playwright owns preview startup and shutdown. Separate CI jobs each build their tested revision; the release job reuses only the build produced earlier in that same job and records its SHA.
+For test timing defects, wait for the intended application state and bounded completion of relevant finite transitions, then poll the actual invariant. Sample related geometry atomically. Avoid fixed sleeps, global network-idle, arbitrary frame counts, and blanket animation suppression.
 
-Keep `npm run test:e2e` as the complete assertion gate, with functional/layout/evidence/stability subcommands and headed mode sharing the same configuration. Build skipping is explicit and limited to a verified same-job build. Preserve argument forwarding for single-test debugging. No production-only testing hooks or live-network bypasses.
+For keyboard claims, exercise Tab/Shift+Tab from a known starting point and assert native focus, visibility, and non-occlusion after scrolling settles. Use actual fixed-element bounds where the assertion currently assumes y=64. Do not manually scroll a target into view when testing whether focus brings it into view.
 
-Alternative: retaining the dev server is simpler but leaves local reuse/HMR and production-bundle differences unexplained. Preview validates the bundle, not hosting headers; existing deployment smoke remains responsible for deployed policy.
+For forced colors, check the engine's effective media state and the actual focus-indicator contract. Establish whether the test is asserting an implementation detail or a genuine missing indicator before adjusting the assertion. For axe failures, inspect the reported rule and affected element after the intended theme settles.
 
-### 3. Make fixtures strict and lifecycle-managed
+A stable undersized control, obscured focus, or inadequate contrast requires a focused application fix. Keep the 44px minimum and existing contrast/focus requirements. Do not round away failures, exclude affected elements, weaken rules, or use retries to claim repair. Write or update the focused regression test before application code.
 
-Extend Playwright's test fixture with per-test browser-context routing installed before navigation, explicit locale/timezone/color scheme/reduced-motion defaults, fresh storage, and scenario configuration. Preserve native storage during reload within a test; initialize seeded envelopes once rather than clearing them on every navigation.
+Split an affected test into independent cases only when scenario coupling causes the issue or obstructs diagnosis. Preserve a small before/after list of its assertions and browser contexts. Unrelated tests stay in place.
 
-Match Scryfall and EDHREC by method, pathname, and normalized relevant query parameters. Named expectations have explicit counts and optionality. Sequential retry responses may use an ordered queue within one matching request class; unrelated requests cannot consume that queue. Asset fixtures are deterministic. Unexpected external traffic and mock exhaustion fail with URL, scenario, and expected requests rather than synthetic application errors. Check unmet expectations automatically at teardown, including when a test fails early, without replacing the original assertion failure.
+### 3. Preserve the existing CI contract
 
-Deferred handles expose request-start and release signals, have bounded teardown, and release outstanding handlers even after cancellation. Expected aborts are recorded separately from fixture errors. Test the harness itself for out-of-order requests, extra requests, exhaustion, unmatched traffic, optional requests, and cleanup after early failure.
+Keep the existing Playwright runner, commands, required checks, browser projects, release workflow, artifacts, and retry policy. Zero-retry runs are a verification method for this repair, not a new permanent gate policy.
 
-Control randomness only where it changes scenario identity, with per-test recorded seeds or explicit fixtures. Avoid global patches to cryptographic IDs or every clock. Use fake time primarily in existing Vitest tests; a browser deadline case advances time only after its request starts and restores the clock before unrelated rendering assertions.
+A fixture, server, or configuration correction is justified only by a demonstrated failure mechanism. Record that mechanism and a targeted regression check. Broad replacement of infrastructure remains outside this change unless separately agreed.
 
-Alternative: adding more queue entries or delays preserves ordering assumptions and obscures unexpected application requests.
+### 4. Verify the repair in stages
 
-### 4. Synchronize on the behavior being asserted
+1. Show that each focused regression detects the original failure mechanism. For a test-timing fix, demonstrate the transient versus settled state; for a product fix, show the preserved behavioral assertion failing before and passing after.
+2. Run the affected cases ten times at the same fixed revision with zero retries and the CI worker count on Linux. Require zero unexplained failures. This is bounded evidence, not proof that future flakes are impossible.
+3. Run the complete existing Playwright matrix once with zero retries on Linux. Resolve any remaining failures before declaring CI repaired; keep existing browser, viewport, accessibility, and mock-network coverage.
+4. Run relevant Vitest checks, test type-checking, the production build, and the repository-required dev startup check for implementation changes.
+5. Confirm the normal CI workflow succeeds at the fixed revision and inspect its browser report for retry-only passes in the repaired cases. A green local run alone is not CI acceptance.
 
-Use accessible role/name locators and thin shared actions for draw-mode selection, revealing a result, and opening panels. Each helper waits for its observable postcondition without asserting unrelated behavior. Retain a small documented test-id contract only for geometry targets with no suitable semantic locator.
-
-For geometry, wait for the intended application state, relevant images/fonts, and finite target/ancestor transitions or animations; sample all related rectangles and styles in one browser evaluation and use bounded polling of the actual invariant. Record samples and active animation names on timeout. A readiness helper must ignore unrelated infinite decorative animations and fail explicitly if its target never settles. Do not use global network-idle, arbitrary frame counts, or fixed sleeps as readiness.
-
-For keyboard coverage use Tab/Shift+Tab from a known starting point, not `element.focus()` as a substitute for navigation. Assert active element, focus indicator, and non-occlusion after native scrolling settles. Compute fixed-header/action boundaries from their current rectangles instead of a hard-coded y=64. Do not scroll the target into view manually when the behavior under test is automatic focus visibility.
-
-Set theme through supported preferences/media and wait for effective styles before axe or geometry checks. Keep default reduced-motion journeys and separate normal-motion reveal/skip cases; never globally remove CSS to make a product defect disappear. Preserve exact accessibility minimums. A stable 43.12px hit area, obscured focus, or contrast failure is a real failing gate requiring a focused product fix; do not round it up or suppress the axe rule.
-
-This follows Playwright's guidance on [isolation and web-first assertions](https://playwright.dev/docs/best-practices) and [server lifecycle configuration](https://playwright.dev/docs/test-webserver).
-
-### 5. Measure first attempts and keep failures visible
-
-Produce HTML plus machine-readable results containing test ID, scenario parameters, engine, revision, retry number, duration, and disposition. Retain first-failure trace/screenshot and scoped network/geometry/console diagnostics; make video opt-in for reproduction to reduce routine artifact volume. Preserve current 14-day CI and 90-day release retention.
-
-Use zero retries locally and in stability runs. CI may retain one diagnostic retry, but a first-attempt failure still makes the gate fail through the installed Playwright flaky-test policy or a tested result-summary check. [Playwright classifies retry passes separately](https://playwright.dev/docs/test-retries); report them as flaky, not clean passes. No blanket quarantine, skipped assertions, `continue-on-error`, or increased global timeout to obtain green results.
-
-Acceptance for the overhaul: run every required functional and layout case ten times at the same revision with zero retries and the CI worker count (initially two) on Linux, plus a single complete Windows run and a one-worker reproduction of the observed failure cases. Require zero unexpected failures, unmatched requests, or leaked deferred handlers. Publish total attempts, first-attempt failures, environment, and duration; ten repetitions are evidence, not proof of zero future flakes. Demonstrate that deliberately broken mock expectations and representative focus/geometry assertions still fail. Record before/after durations without promising a speedup from reduced coverage.
+Use existing reports and traces. Record commands, revision, environment, attempt counts, and outcomes in a concise testing note. If remote CI cannot run because the branch has not been published or approval is required, report local verification separately and leave remote acceptance pending. This plan does not authorize pushing or opening a PR.
 
 ## Risks / Trade-offs
 
-- Parameterized cases repeat setup and may increase runtime → separate jobs, bounded workers, build once per job, and remove only demonstrable duplicate coverage.
-- Mock contracts can diverge from real APIs → retain service contract fixtures and payload validation; browser gating remains offline.
-- Readiness polling could hide intermittent UI defects → preserve outcome thresholds, actual keyboard behavior, normal-motion coverage, and intermediate diagnostics.
-- Some reviewed failures may be application defects → reproduce the specific assertion, add regression coverage first, and make only focused fixes under existing requirements. Broader product changes require a separate proposal.
-- Existing docs describe 32 cases and some older EDHREC policy details, while reviewed CI ran 82 → update command/matrix documentation from actual test discovery and current runtime behavior.
-- The preceding archive commit is on a separate local branch → this task starts from main as instructed, does not cherry-pick unrelated work, and preserves the active usability change's requirements. Reconcile planning paths if that archive merges before implementation.
+- A non-reproducing local run can hide a Linux-specific defect -> reproduce on the CI environment and inspect retained traces.
+- Bounded polling can conceal a genuine behavioral failure if it forces state -> observe the actual user interaction without manually repairing scroll, focus, or CSS.
+- The three known signatures may not cover newer failures -> inspect current CI results and use the full matrix as the final check.
+- Narrow fixes leave unrelated harness weaknesses -> defer them unless evidence connects them to a failure.
+- Existing usability requirements may move from the active change into the archive before implementation -> resolve their current location and preserve their substance.
 
 ## Migration Plan
 
-1. Record failure classifications and the coverage mapping using the cited jobs and current source. Reproduce the three latest failure signatures with traces, animation state, and geometry samples.
-2. Introduce strict fixture and runner tests before implementation; migrate a draw, storage reload, and cancellation case as pilots.
-3. Split remaining journeys and evidence cases, preserving mapped coverage. Repair demonstrated product violations with focused regression tests; never reclassify them as harmless flakes.
-4. Run old and new suites at the same revision for coverage comparison. Keep the old required gate until new coverage and repeatability criteria pass; replace it rather than running both permanently.
-5. Wire required functional and layout jobs and the full release gate, publish stability results and update docs. Keep existing required check names where possible; any required-check rename must be coordinated with repository protection before cutover.
-6. Roll back by reverting the scoped harness/CI changes and restoring the previous test selection. Do not revert unrelated product fixes. No user-data migration is involved.
+Apply focused test and, where needed, product fixes on the existing change branch. No gate migration or user-data migration is needed. Publish only when authorized, then inspect the resulting CI run. Rollback consists of reverting the specific regression-causing fix, without reverting unrelated work or weakening the checks.
