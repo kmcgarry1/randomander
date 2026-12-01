@@ -105,7 +105,8 @@
   }
 
   html {
-    @apply scroll-pt-24 scroll-pb-48;
+    /* Keyboard scrolling must clear the fixed draw actions and mobile nav. */
+    @apply scroll-pt-24 scroll-pb-80 sm:scroll-pb-48;
     min-height: 100%;
     background: var(--md-sys-color-surface);
     text-size-adjust: 100%;
