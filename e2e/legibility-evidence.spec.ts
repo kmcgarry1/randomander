@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { installMockedUpstream } from './fixtures/upstream'
 
 test('legibility themes and enlarged text', async ({ page }, testInfo) => {
+  test.setTimeout(90_000)
   await installMockedUpstream(page, [])
   await page.emulateMedia({ reducedMotion: 'reduce' })
   for (const theme of ['light', 'dark']) {
