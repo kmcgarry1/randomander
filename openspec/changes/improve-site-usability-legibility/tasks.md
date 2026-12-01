@@ -40,7 +40,7 @@
 - [x] 6.1 Run the changed Playwright scenarios across available Chromium, Firefox, and WebKit projects with existing mocked upstream and axe tooling; verify no new accessibility findings, no unexpected outbound requests, and all specification scenarios pass.
 - [x] 6.2 Review representative states at 320, 390, 768, and 1440px in light/dark themes; manually verify 200 percent browser zoom, enlarged default text, reduced motion, forced colors, and keyboard/screen-reader reading order; record actual results and any unavailable environment checks explicitly.
 - [x] 6.3 Run npm run dev, npm run test, npm run build, and the applicable e2e suite; verify successful startup, passing tests, production policy and bundle checks, then record final evidence and remaining limitations in the implementation review.
-- [ ] 6.4 Check the final diff against the four delta specifications and the preserved commander-comparison requirements; verify no unintended storage/API changes, dependency additions, unrelated edits, or unreviewed global style expansion before the final local checkpoint commit.
+- [x] 6.4 Check the final diff against the four delta specifications and the preserved commander-comparison requirements; verify no unintended storage/API changes, dependency additions, unrelated edits, or unreviewed global style expansion before the final local checkpoint commit.
 
 ## Workflow follow-up
 
