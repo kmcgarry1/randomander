@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { inject, computed, nextTick, ref } from "vue";
 import { storeToRefs } from "pinia";
 import {
   ArrowLeftIcon,
@@ -22,6 +22,7 @@ import ManaIdentity from "../../components/mtg/ManaIdentity.vue";
 import ConfirmationDialog from "../../components/layout/ConfirmationDialog.vue";
 import SavedCapacityDialog from "../saved/components/SavedCapacityDialog.vue";
 
+const panelHeaderAvailable = inject("supportPanelHeader", false);
 const props = withDefaults(
   defineProps<{
     panel?: boolean;
@@ -31,6 +32,7 @@ const props = withDefaults(
   },
 );
 
+const emit = defineEmits<{ "view-pull": [] }>();
 const store = useRandomanderStore();
 const { history, saved } = storeToRefs(store);
 const clearDialogOpen = ref(false);
@@ -102,6 +104,7 @@ const goToDraw = async () => {
 
 const handleLoad = (record: PullRecord) => {
   store.loadRecord(record);
+  emit("view-pull");
 };
 
 const announce = async (message: string) => {
@@ -155,6 +158,7 @@ const confirmCapacitySave = async () => {
   <section
     :class="['mx-auto max-w-6xl space-y-6', props.panel ? '' : 'mt-6']"
   >
+    <Teleport defer to="#support-panel-header" :disabled="!props.panel || !panelHeaderAvailable">
     <header class="flex flex-wrap items-start gap-3 px-1 sm:gap-4">
       <div
         class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-[1rem] bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] sm:flex"
@@ -173,7 +177,7 @@ const confirmCapacitySave = async () => {
           <ClockIcon class="h-4 w-4" aria-hidden="true" />
           <span>{{ history.length }} pull{{ history.length === 1 ? "" : "s" }}</span>
         </div>
-        <p class="mt-2 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+        <p class="mt-2 text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]">
           History keeps the {{ MAX_HISTORY }} most recent pulls. Older pulls are
           removed automatically.
         </p>
@@ -206,6 +210,7 @@ const confirmCapacitySave = async () => {
         </button>
       </div>
     </header>
+    </Teleport>
 
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
       {{ announcement }}
@@ -229,7 +234,7 @@ const confirmCapacitySave = async () => {
         No pulls yet.
       </h3>
       <p
-        class="mt-2 max-w-sm text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]"
+        class="mt-2 max-w-sm text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
       >
         Draw a commander or spark to start your history.
       </p>
@@ -253,13 +258,14 @@ const confirmCapacitySave = async () => {
         <div class="flex items-start justify-between gap-4">
           <div class="min-w-0">
             <h3
-              class="text-lg font-medium leading-6 text-[var(--md-sys-color-on-surface)]"
+              class="break-words [overflow-wrap:anywhere] text-lg font-medium leading-6 text-[var(--md-sys-color-on-surface)]"
             >
-              {{ getModeLabel(record.mode) }}
+              {{ getGroups(record).map(getGroupLabel).join(" or ") }}
             </h3>
+            <p class="mt-1 text-sm text-[var(--md-sys-color-on-surface-variant)]">{{ getModeLabel(record.mode) }}</p>
             <time
               :datetime="record.createdAt"
-              class="mt-1 block text-xs text-[var(--md-sys-color-on-surface-variant)]"
+              class="mt-1 block text-sm text-[var(--md-sys-color-on-surface-variant)]"
             >
               {{ formatDate(record.createdAt) }}
             </time>
@@ -293,7 +299,7 @@ const confirmCapacitySave = async () => {
                 Option {{ index + 1 }}
               </p>
               <p
-                class="mt-1 line-clamp-2 text-sm font-medium leading-5 text-[var(--md-sys-color-on-surface)]"
+                class="mt-1 break-words [overflow-wrap:anywhere] text-base font-medium leading-6 text-[var(--md-sys-color-on-surface)]"
               >
                 {{ getGroupLabel(group) }}
               </p>
@@ -337,9 +343,10 @@ const confirmCapacitySave = async () => {
           <button
             type="button"
             class="m3-button m3-button--filled"
+            :aria-label="`View pull: ${getGroups(record).map(getGroupLabel).join(' or ')}`"
             @click="handleLoad(record)"
           >
-            Load
+            View pull
             <ArrowRightIcon class="h-5 w-5" aria-hidden="true" />
           </button>
         </div>

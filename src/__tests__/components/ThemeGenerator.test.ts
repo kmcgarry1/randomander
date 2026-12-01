@@ -9,7 +9,7 @@ const props={targetName:'Atraxa',restricted:false,loading:false,error:''}
 describe('theme scope dialog',()=> {
  it('explains scope and uses a labelled unchecked checkbox without generating',async()=> {
   const view=render(ThemeGeneratorDialog,{props})
-  expect(screen.getByText(/This will generate from the entire list of EDHREC themes and tags/)).toBeInTheDocument()
+  expect(screen.getByText(/Choose from all EDHREC themes and tags/)).toBeInTheDocument()
   const checkbox=screen.getByRole('checkbox',{name:/Limit to this commander/})
   expect(checkbox).not.toBeChecked();expect(view.emitted().generate).toBeUndefined()
   await fireEvent.click(checkbox)

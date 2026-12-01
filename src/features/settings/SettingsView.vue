@@ -1,17 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { inject, computed, ref } from "vue";
 import { storeToRefs } from "pinia";
 import {
   ArrowRightIcon,
-  BanknotesIcon,
-  BoltIcon,
   CheckIcon,
-  CircleStackIcon,
-  ClockIcon,
   ComputerDesktopIcon,
-  EyeIcon,
   MoonIcon,
-  PaintBrushIcon,
   SparklesIcon,
   SunIcon,
   TrashIcon,
@@ -28,6 +22,7 @@ import { PRICE_PROVIDERS } from "../../lib/scryfall";
 import ExternalLinkHint from "../../components/ExternalLinkHint.vue";
 import ConfirmationDialog from "../../components/layout/ConfirmationDialog.vue";
 
+const panelHeaderAvailable = inject("supportPanelHeader", false);
 const props = withDefaults(
   defineProps<{
     panel?: boolean;
@@ -172,13 +167,8 @@ const closeSettings = () => {
       props.panel ? '' : 'mt-6',
     ]"
   >
+    <Teleport defer to="#support-panel-header" :disabled="!props.panel || !panelHeaderAvailable">
     <header class="flex items-start gap-3 px-1 sm:items-center sm:gap-4">
-      <div
-        class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-[1rem_1rem_1rem_0.4rem] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] sm:flex"
-        aria-hidden="true"
-      >
-        <PaintBrushIcon class="h-6 w-6" />
-      </div>
 
       <div class="min-w-0 flex-1">
         <h2
@@ -198,6 +188,7 @@ const closeSettings = () => {
         {{ props.panel ? "Close" : "Done" }}
       </button>
     </header>
+    </Teleport>
 
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <section
@@ -205,19 +196,11 @@ const closeSettings = () => {
         aria-labelledby="settings-theme-title"
       >
         <div class="flex items-start gap-3">
-          <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem_1rem_1rem_0.35rem] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
-            aria-hidden="true"
-          >
-            <PaintBrushIcon class="h-5 w-5" />
-          </div>
           <div>
             <h3
               id="settings-theme-title"
               class="text-lg font-semibold text-[var(--md-sys-color-on-surface)]"
-            >
-              Theme
-            </h3>
+            >Appearance</h3>
           </div>
         </div>
 
@@ -241,19 +224,11 @@ const closeSettings = () => {
         aria-labelledby="settings-display-title"
       >
         <div class="flex items-start gap-3 p-4 pb-3 sm:p-6 sm:pb-4">
-          <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem_1rem_1rem_0.35rem] bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
-            aria-hidden="true"
-          >
-            <EyeIcon class="h-5 w-5" />
-          </div>
           <div>
             <h3
               id="settings-display-title"
               class="text-lg font-semibold text-[var(--md-sys-color-on-surface)]"
-            >
-              Display controls
-            </h3>
+            >Display</h3>
           </div>
         </div>
 
@@ -277,7 +252,7 @@ const closeSettings = () => {
               <span class="block text-sm font-semibold">{{ item.label }}</span>
               <span
                 :id="`display-${item.key}-description`"
-                class="mt-1 block text-sm leading-5 opacity-80"
+                class="mt-1 block text-sm leading-5"
               >
                 {{ item.description }}
               </span>
@@ -291,14 +266,13 @@ const closeSettings = () => {
           </label>
           <div
             v-if="!AUTOMATED_EDHREC_METADATA_ENABLED"
-            class="border-t border-[var(--md-sys-color-outline-variant)] py-4 text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]"
+            class="border-t border-[var(--md-sys-color-outline-variant)] py-4 text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
           >
             <p class="font-semibold text-[var(--md-sys-color-on-surface)]">
-              Automated EDHREC metadata is disabled
+              Deck-count details are unavailable
             </p>
             <p class="mt-1">
-              This build does not request automated EDHREC deck counts. Validated
-              EDHREC links remain available and open only when you choose them.
+              Use the EDHREC links to explore decks. They open only when you choose them.
             </p>
           </div>
         </div>
@@ -309,12 +283,6 @@ const closeSettings = () => {
         aria-labelledby="settings-performance-title"
       >
         <div class="flex items-start gap-3 p-4 pb-3 sm:p-6 sm:pb-4">
-          <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem_1rem_1rem_0.35rem] bg-[var(--md-sys-color-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)]"
-            aria-hidden="true"
-          >
-            <BoltIcon class="h-5 w-5" />
-          </div>
           <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3
@@ -385,12 +353,6 @@ const closeSettings = () => {
         aria-labelledby="settings-prices-title"
       >
         <div class="flex items-start gap-3 p-4 pb-3 sm:p-6 sm:pb-4">
-          <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem_1rem_1rem_0.35rem] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
-            aria-hidden="true"
-          >
-            <BanknotesIcon class="h-5 w-5" />
-          </div>
           <div>
             <h3
               id="settings-prices-title"
@@ -427,7 +389,7 @@ const closeSettings = () => {
           </label>
           <p
             id="price-provider-description"
-            class="text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)]"
+            class="text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
           >
             Scryfall estimate for the selected printing. Missing prices stay hidden.
           </p>
@@ -439,12 +401,6 @@ const closeSettings = () => {
         aria-labelledby="settings-cache-title"
       >
         <div class="flex items-start gap-3 p-4 pb-3 sm:p-6 sm:pb-4">
-          <div
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem_1rem_1rem_0.35rem] bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
-            aria-hidden="true"
-          >
-            <CircleStackIcon class="h-5 w-5" />
-          </div>
           <div>
             <h3
               id="settings-cache-title"
@@ -519,11 +475,11 @@ const closeSettings = () => {
           class="flex flex-col gap-3 border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6"
         >
           <div>
-            <p class="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+            <p class="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
               Clear cache
             </p>
             <p
-              class="mt-1 text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)]"
+              class="mt-1 text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
             >
               Remove cached responses and loaded metadata. Settings, History,
               and Saved pulls are not affected.
@@ -544,12 +500,6 @@ const closeSettings = () => {
         class="m3-card m3-card--filled flex flex-col gap-5 p-4 sm:flex-row sm:items-center sm:p-6 lg:col-span-2"
         aria-labelledby="settings-history-title"
       >
-        <div
-          class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.1rem_1.1rem_1.1rem_0.4rem] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
-          aria-hidden="true"
-        >
-          <ClockIcon class="h-6 w-6" />
-        </div>
         <div class="min-w-0 flex-1">
           <h3
             id="settings-history-title"
@@ -558,7 +508,7 @@ const closeSettings = () => {
             History
           </h3>
           <p
-            class="mt-1 text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)]"
+            class="mt-1 text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
           >
             {{ history.length }} pull{{ history.length === 1 ? "" : "s" }} stored on this device.
           </p>
@@ -585,7 +535,7 @@ const closeSettings = () => {
             Privacy and data
           </h3>
           <p
-            class="mt-1 max-w-2xl text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)]"
+            class="mt-1 max-w-2xl text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
           >
             Randomander has no account or application database. Settings, the
             {{ MAX_HISTORY }} most recent History pulls, up to {{ MAX_SAVED }}
@@ -594,13 +544,13 @@ const closeSettings = () => {
             oldest pull. Cached entries expire after {{ cacheSettings.ttlHours }}
             hours and are capped at {{ cacheSettings.maxEntries }} entries.
           </p>
-          <p class="mt-3 max-w-2xl text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+          <p class="mt-3 max-w-2xl text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]">
             New draws send card queries to Scryfall. Price and EDHREC links contact
             those services only after you select a link. Automated EDHREC metadata
             is disabled in this build. Analytics is disabled for 1.0 by release
             policy, as described in the privacy notice.
           </p>
-          <p class="mt-3 max-w-2xl break-words text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)] [overflow-wrap:anywhere]">
+          <p class="mt-3 max-w-2xl break-words text-base leading-6 text-[var(--md-sys-color-on-surface-variant)] [overflow-wrap:anywhere]">
             Card data, images, price snapshots, and allowlisted marketplace
             destinations are supplied through
             <a
@@ -615,7 +565,7 @@ const closeSettings = () => {
             not process purchases. EDHREC is an independent, user-selected
             outbound destination in this build.
           </p>
-          <p class="mt-3 max-w-2xl break-words text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)] [overflow-wrap:anywhere]">
+          <p class="mt-3 max-w-2xl break-words text-base leading-6 text-[var(--md-sys-color-on-surface-variant)] [overflow-wrap:anywhere]">
             Randomander is unofficial fan content permitted under Wizards of
             the Coast's
             <a

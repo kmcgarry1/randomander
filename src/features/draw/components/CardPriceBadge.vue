@@ -35,21 +35,21 @@ const accessibleLabel = computed(() => {
     :href="price.purchaseUrl"
     target="_blank"
     rel="noreferrer sponsored"
-    class="motion-press inline-flex min-h-10 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2.5 py-1 text-xs font-semibold leading-4 text-[var(--md-sys-color-on-secondary-container)] no-underline"
+    class="motion-press inline-flex min-h-11 min-w-11 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2.5 py-1 text-sm font-semibold leading-4 text-[var(--md-sys-color-on-secondary-container)] no-underline"
   >
     <span class="sr-only">{{ accessibleLabel }}</span>
     <span aria-hidden="true">{{ price.formatted }}</span>
-    <span aria-hidden="true" class="font-medium opacity-80">· {{ price.providerLabel }}</span>
-    <span v-if="finishLabel" aria-hidden="true" class="font-medium opacity-80">· {{ finishLabel }}</span>
+    <span aria-hidden="true" class="font-medium ">· {{ price.providerLabel }}</span>
+    <span v-if="finishLabel" aria-hidden="true" class="font-medium ">· {{ finishLabel }}</span>
     <ExternalLinkHint />
   </a>
   <span
     v-else-if="price"
-    class="inline-flex min-h-10 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2.5 py-1 text-xs font-semibold leading-4 text-[var(--md-sys-color-on-secondary-container)]"
+    class="inline-flex min-h-11 min-w-11 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2.5 py-1 text-sm font-semibold leading-4 text-[var(--md-sys-color-on-secondary-container)]"
   >
     <span class="sr-only">{{ accessibleLabel }}</span>
     <span aria-hidden="true">{{ price.formatted }}</span>
-    <span aria-hidden="true" class="font-medium opacity-80">· {{ price.providerLabel }}</span>
-    <span v-if="finishLabel" aria-hidden="true" class="font-medium opacity-80">· {{ finishLabel }}</span>
+    <span aria-hidden="true" class="font-medium ">· {{ price.providerLabel }}</span>
+    <span v-if="finishLabel" aria-hidden="true" class="font-medium ">· {{ finishLabel }}</span>
   </span>
 </template>

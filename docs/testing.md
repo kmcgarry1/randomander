@@ -143,3 +143,29 @@ Playwright keeps a screenshot, trace, and video for failed tests. Axe JSON resul
 are attached to the relevant test in the Playwright report. Locally generated
 `coverage/`, `playwright-report/`, and `test-results/` directories are ignored by
 Git.
+
+## Usability and legibility checks
+
+Run `npm run test:e2e -- e2e/usability.spec.ts e2e/legibility-evidence.spec.ts` for computed control typography, minimum 44px targets, focus visibility, axe scans, and responsive screenshots. Evidence is written to Playwright's test-results directory. Review light/dark images at 320, 390, 768, and 1440px and with an enlarged root font. Resizing a viewport is not a substitute for manually testing 200% browser zoom.
+
+Use at least 16px body/rules text, 14px essential labels/hints, and 12px supplementary metadata at the default root font. Verify actual composited text contrast (4.5:1) and active boundaries/focus (3:1), including opacity. Decorative borders are excluded. Keep standalone actions at least 44 by 44 CSS pixels and check that fixed mobile UI never prevents scrolling a focused control fully into view.
+
+Draw mode selection now lives in Draw. On compact screens use Change mode; Filters identifies the current mode and returns focus to its selected button through Change mode. Filters apply immediately; Done closes and Reset filters restores defaults. Confirm the Active filters summary stays visible while mode controls are collapsed. The mode browser smoke test exercises Commander, Partner pair, and 3-card spark through this handoff.
+
+### Result, collection, and feedback evidence
+
+Run `npm run test:e2e -- e2e/result-legibility.spec.ts` to capture Commander, partner, and spark results at 320/390/768/1440px in both themes. The suite checks title-before-artwork order, phone stacking, independent card-text reading, mobile focus clearance, and axe contrast. It also covers theme failure/retry/cancel, a full 40-entry Saved collection with similar-prefix names, sticky dismissal in collections and Settings, storage failure, and forced-colors keyboard operation. Screenshots are attached to the Playwright HTML report; named result captures are also in each test's output directory.
+
+For card text, test missing images and missing oracle text separately, all faces of a double-faced card, and replacement of a result while a disclosure is open. Closed disclosures do not mount identifying text; preparing/revealing results do not mount the disclosure. Existing reveal tests cover normal completion, Skip reveal, and disabled animation. Existing partner/comparison tests cover independent face and partner actions. The responsive release-smoke case covers long mixed pairings and enlarged text.
+
+For panel navigation, test View pull with both a different saved result and the current result. The record must restore without a new Scryfall random request or duplicate history, and focus must reach its result heading. Confirm Close remains visible after scrolling to the last of 40 entries, Escape closes only the top dialog, and cancellation returns to the invoker. CollectionSafety covers empty states, clear confirmations, and capacity replacement consent.
+
+The release-smoke cancellation case attaches light/dark loading screenshots and the cancellation result. ThemeDraw, ThemeGenerator, DrawRecovery, LoadingOverlay, and persistence suites exercise scope, cancellation, retry, and storage warnings. App tests cover price-provider switching, hidden outbound links, reduced motion, and reduced transparency; presentation changes must not change those effects.
+
+### Review record: 30 November 2026
+
+The usability implementation continues the Copilot commits on `ai/improve-site-usability-legibility`. Visual review used deterministic fixtures, including full card frames; fixture artwork is not a test of real card typography. Phone pair and desktop spark screenshots confirm separate card groups and selectable-text entry points. Existing 200% root-text and new 20px root-font checks establish text reflow, not real browser zoom.
+
+Actual browser-chrome zoom and a native screen-reader session are unavailable in this automated environment. Sending Ctrl-plus to headless Chromium left both innerWidth and devicePixelRatio unchanged, so it is not reported as a successful zoom check. Playwright accessibility snapshots and keyboard checks verify semantic reading order and disclosure activation, but do not substitute for NVDA/VoiceOver speech testing. Perform these two manual checks before release. Forced colors and reduced motion are exercised through browser media emulation. No participant usability study has been run.
+
+Shared CSS changes are limited to existing typography/control foundations, active borders, summary focus (including forced colors), and scroll clearance. They apply across the existing component family; no new global theme or dependency is introduced. Storage envelopes, random sampling, and API services are unchanged.

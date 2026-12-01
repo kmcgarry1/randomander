@@ -130,7 +130,7 @@ describe('Randomander', () => {
     const user = userEvent.setup()
     const panel = document.querySelector('#draw-controls-panel')
     const showControls = screen.getByRole('button', {
-      name: /show draw controls/i,
+      name: /change mode/i,
     })
 
     expect(panel).not.toBeNull()
@@ -144,7 +144,7 @@ describe('Randomander', () => {
     await user.click(showControls)
 
     const hideControls = screen.getByRole('button', {
-      name: /hide draw controls/i,
+      name: /hide modes/i,
     })
     expect(hideControls).toHaveAttribute('aria-expanded', 'true')
     expect(panel).toHaveClass('block')
@@ -157,7 +157,7 @@ describe('Randomander', () => {
 
     expect(panel).toHaveClass('hidden', 'lg:block')
     expect(
-      screen.getByRole('button', { name: /show draw controls/i }),
+      screen.getByRole('button', { name: /change mode/i }),
     ).toHaveAttribute('aria-expanded', 'false')
   })
 
@@ -426,8 +426,10 @@ describe('Randomander', () => {
 
     renderApp()
     const user = userEvent.setup()
-    const dialog = await openFiltersDialog(user)
-    await user.click(within(dialog).getByRole('button', { name: /3-card spark/i }))
+    let dialog = await openFiltersDialog(user)
+    await user.click(within(dialog).getByRole('button', { name: /change mode/i }))
+    await user.click(screen.getByRole('button', { name: /3-card spark/i }))
+    dialog = await openFiltersDialog(user)
     await user.click(within(dialog).getByRole('button', { name: /done/i }))
     await user.click(screen.getByRole('button', { name: /^randomize$/i }))
 
@@ -599,7 +601,7 @@ describe('Randomander', () => {
 
     renderApp()
     const user = userEvent.setup()
-    const dialog = await openFiltersDialog(user)
+    let dialog = await openFiltersDialog(user)
     await user.click(
       within(dialog).getByRole('checkbox', { name: /show two commander options/i })
     )
@@ -703,7 +705,7 @@ describe('Randomander', () => {
 
     renderApp()
     const user = userEvent.setup()
-    const dialog = await openFiltersDialog(user)
+    let dialog = await openFiltersDialog(user)
     await user.click(
       within(dialog).getByRole('checkbox', { name: /show two commander options/i })
     )
@@ -781,7 +783,7 @@ describe('Randomander', () => {
 
     renderApp()
     const user = userEvent.setup()
-    const dialog = await openFiltersDialog(user)
+    let dialog = await openFiltersDialog(user)
     await user.click(
       within(dialog).getByRole('checkbox', { name: /show two commander options/i })
     )
@@ -860,8 +862,10 @@ describe('Randomander', () => {
 
     renderApp()
     const user = userEvent.setup()
-    const dialog = await openFiltersDialog(user)
-    await user.click(within(dialog).getByRole('button', { name: /partner pair/i }))
+    let dialog = await openFiltersDialog(user)
+    await user.click(within(dialog).getByRole('button', { name: /change mode/i }))
+    await user.click(screen.getByRole('button', { name: /partner pair/i }))
+    dialog = await openFiltersDialog(user)
     await user.click(
       within(dialog).getByRole('checkbox', { name: /show two partner options/i })
     )
@@ -1014,9 +1018,9 @@ describe('Randomander', () => {
   it('restores the up to and exactly color comparison controls', async () => {
     renderApp()
     const user = userEvent.setup()
-    const dialog = await openFiltersDialog(user)
+    let dialog = await openFiltersDialog(user)
     const comparisonSection = within(dialog)
-      .getByRole('heading', { level: 3, name: /comparison/i })
+      .getByRole('heading', { level: 3, name: /color matching/i })
       .closest('section')
 
     expect(comparisonSection).not.toBeNull()
@@ -1035,7 +1039,7 @@ describe('Randomander', () => {
     expect(screen.getAllByText('Exact colors').length).toBeGreaterThan(0)
     expect(
       within(
-        screen.getByRole('button', { name: /show draw controls/i }).parentElement!
+        screen.getByRole('button', { name: /change mode/i }).parentElement!
       ).getByText('1 filter')
     ).toBeInTheDocument()
   })

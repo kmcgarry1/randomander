@@ -46,7 +46,7 @@ useModalFocus(dialogRef, cancel, {
           <h2 id="loading-title" class="text-lg font-bold">Shuffling cards...</h2>
           <p
             id="loading-description"
-            class="mt-2 text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]"
+            class="mt-2 text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
           >
             Fetching a legal pull from Scryfall. Cancel to return to your previous
             result.

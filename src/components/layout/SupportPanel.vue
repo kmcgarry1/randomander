@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from "vue";
+import { provide, nextTick, ref, watch } from "vue";
 import { useModalFocus } from "../../composables/useModalFocus";
 
+provide("supportPanelHeader", true);
 const props = defineProps<{ label: string }>();
 
 const emit = defineEmits<{
@@ -43,6 +44,9 @@ watch(
         class="mx-auto mb-4 h-1 w-10 rounded-full bg-[var(--md-sys-color-outline)] sm:hidden"
         aria-hidden="true"
       ></div>
+      <div id="support-panel-header" class="sticky top-0 z-10 bg-[var(--md-sys-color-surface-container-low)] py-3">
+        <slot name="header" />
+      </div>
       <slot />
     </div>
   </div>

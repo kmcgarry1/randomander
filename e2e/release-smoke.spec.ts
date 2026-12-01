@@ -24,8 +24,8 @@ const openOptions = async (page: Page) => {
 
 const selectMode = async (page: Page, mode: string) => {
   const { dialog } = await openOptions(page)
-  await dialog.getByRole('button', { name: new RegExp(`^${mode}`, 'i') }).click()
-  await dialog.getByRole('button', { name: 'Done' }).click()
+  await dialog.getByRole('button', { name: 'Change mode', exact: true }).click()
+  await page.getByRole('group', { name: 'Draw mode', exact: true }).getByRole('button', { name: mode, exact: true }).click()
   await expect(dialog).toBeHidden()
 }
 
@@ -178,9 +178,9 @@ test('persists, reloads, and restores a saved pull in native Web Storage', async
   await page.reload()
   await page.getByRole('button', { name: 'Saved', exact: true }).click()
   const savedDialog = page.getByRole('dialog', { name: 'Saved pulls' })
-  await expect(savedDialog.getByText(savedCard.name, { exact: true })).toBeVisible()
+  await expect(savedDialog.getByRole('heading', { name: savedCard.name, level: 3 })).toBeVisible()
   await expect(savedDialog.getByLabel('Saved pull count')).toContainText('1 saved')
-  await savedDialog.getByRole('button', { name: 'Load' }).click()
+  await savedDialog.getByRole('button', { name: /^View pull:/ }).click()
   await expect(savedDialog).toBeHidden()
   await expectResult(page, savedCard.name)
 
@@ -283,7 +283,7 @@ test('recovers after a request timeout and an upstream HTTP failure', async ({
 
 test('cancels an in-flight draw from the modal and remains usable', async ({
   page,
-}) => {
+}, testInfo) => {
   const recovered = createCard('Commander After Cancellation')
   const cancelled = deferredCardResponse(createCard('Cancelled Commander'))
   const upstream = await installMockedUpstream(page, [
@@ -301,6 +301,10 @@ test('cancels an in-flight draw from the modal and remains usable', async ({
   await expect(loadingDialog).toBeVisible()
   await expect.poll(() => upstream.scryfallRequests.length).toBe(1)
   try {
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(theme => document.documentElement.classList.toggle('dark', theme === 'dark'), theme)
+      await testInfo.attach(`loading-${theme}`, { body: await page.screenshot(), contentType: 'image/png' })
+    }
     await loadingDialog.getByRole('button', { name: 'Cancel draw' }).click()
   } finally {
     cancelled.release()
@@ -314,6 +318,7 @@ test('cancels an in-flight draw from the modal and remains usable', async ({
 
   const cancellation = page.getByRole('alert')
   await expect(cancellation).toContainText('Draw cancelled.')
+  await testInfo.attach('cancelled-draw', { body: await page.screenshot(), contentType: 'image/png' })
   await cancellation.getByRole('button', { name: 'Try again' }).click()
   await expectResult(page, recovered.name)
   expect(upstream.scryfallRequests).toHaveLength(2)
@@ -353,8 +358,8 @@ test('[responsive evidence] contains long pair choices and a modal DFC at narrow
   ])
 
   await page.goto('/')
+  await selectMode(page, 'Partner pair')
   const { dialog } = await openOptions(page)
-  await dialog.getByRole('button', { name: /^Partner pair/i }).click()
   await dialog
     .getByRole('checkbox', { name: 'Show two partner options' })
     .check()

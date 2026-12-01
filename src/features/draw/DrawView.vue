@@ -9,7 +9,6 @@ import {
 } from "vue";
 import { storeToRefs } from "pinia";
 import {
-  AdjustmentsHorizontalIcon,
   ArrowPathIcon,
   BookmarkIcon,
   ChevronDownIcon,
@@ -46,6 +45,7 @@ import type { RecoveryHint } from "../../lib/errorMessages";
 const REVEAL_TOTAL_MS = 2400;
 const REVEAL_PRELOAD_TIMEOUT_MS = 4000;
 
+const props = defineProps<{ modeRequest?: number; resultRequest?: number }>();
 const store = useRandomanderStore();
 const {
   mode,
@@ -155,10 +155,23 @@ const activeModeDescription = computed(
     "One legal commander.",
 );
 const drawControlsOpen = ref(false);
+watch(() => props.modeRequest, async () => {
+  drawControlsOpen.value = true;
+  await nextTick();
+  document.querySelector<HTMLElement>('#draw-controls-panel [aria-pressed="true"]')?.focus();
+});
 const systemReducedMotion = ref(true);
 const motionAvailable = ref(false);
 const isRevealActive = ref(false);
 const revealComplete = ref(false);
+const focusRequested = ref(false);
+watch(() => props.resultRequest, () => { focusRequested.value = true; });
+watch([revealComplete, focusRequested], async ([revealed, requested]) => {
+  if (!revealed || !requested) return;
+  await nextTick();
+  document.querySelector<HTMLElement>('[data-result-heading]')?.focus();
+  focusRequested.value = false;
+});
 const {
   target: themeTarget, restricted: themeRestricted, loading: themeLoading,
   error: themeError, available: themeAvailable, open: openTheme,
@@ -534,7 +547,7 @@ const handleErrorDismiss = async () => {
     <p
       v-if="showingCachedData"
       role="status"
-      class="mb-4 rounded-lg bg-[var(--md-sys-color-secondary-container)] p-3 text-sm text-[var(--md-sys-color-on-secondary-container)]"
+      class="mb-4 rounded-lg bg-[var(--md-sys-color-secondary-container)] p-3 text-base text-[var(--md-sys-color-on-secondary-container)]"
     >
       Showing cached data while fresh card data is unavailable.
     </p>
@@ -545,40 +558,27 @@ const handleErrorDismiss = async () => {
           Find a deck worth building.
         </h1>
       </div>
-      <button
-        type="button"
-        class="m3-button m3-button--tonal hidden shrink-0 sm:inline-flex"
-        @click="openOptions"
-      >
-        <AdjustmentsHorizontalIcon class="h-5 w-5" aria-hidden="true" />
-        Filters
-        <span
-          v-if="activeFilterCount"
-          class="grid min-w-6 place-items-center rounded-full bg-[var(--md-sys-color-on-secondary-container)] px-1.5 py-0.5 text-xs text-[var(--md-sys-color-secondary-container)]"
-        >
-          {{ activeFilterCount }}
-        </span>
-      </button>
+
     </header>
 
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] xl:gap-5">
       <aside class="m3-card m3-card--filled min-w-0 overflow-hidden p-3 lg:sticky lg:top-8 lg:p-5">
         <div class="flex min-h-11 items-center justify-between gap-3 lg:block">
           <div class="min-w-0">
-            <p class="m3-label">DRAW MODE</p>
+            <p class="m3-label">Draw mode</p>
             <div class="mt-1 flex min-w-0 items-center gap-2">
               <h2 class="min-w-0 break-words text-lg font-bold lg:text-xl">
                 {{ activeModeLabel }}
               </h2>
               <span
                 v-if="activeFilterCount"
-                class="shrink-0 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2 py-0.5 text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] lg:hidden"
+                class="shrink-0 rounded-full bg-[var(--md-sys-color-secondary-container)] px-2 py-0.5 text-sm font-semibold text-[var(--md-sys-color-on-secondary-container)] lg:hidden"
               >
                 {{ activeFilterCount }} filter{{ activeFilterCount === 1 ? "" : "s" }}
               </span>
             </div>
             <p
-              class="mt-1 text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)] lg:hidden"
+              class="mt-1 text-base leading-6 text-[var(--md-sys-color-on-surface-variant)] lg:hidden"
             >
               {{ activeModeDescription }}
             </p>
@@ -588,10 +588,10 @@ const handleErrorDismiss = async () => {
             class="m3-button m3-button--text min-h-11 shrink-0 px-3 py-2 lg:hidden !text-[var(--md-sys-color-on-surface)]"
             :aria-expanded="drawControlsOpen"
             aria-controls="draw-controls-panel"
-            :aria-label="drawControlsOpen ? 'Hide draw controls' : 'Show draw controls'"
+            :aria-label="drawControlsOpen ? 'Hide modes' : 'Change mode'"
             @click="toggleDrawControls"
           >
-            {{ drawControlsOpen ? "Hide" : "Show" }}
+            {{ drawControlsOpen ? "Hide modes" : "Change mode" }}
             <component
               :is="drawControlsOpen ? ChevronUpIcon : ChevronDownIcon"
               class="h-5 w-5"
@@ -613,7 +613,7 @@ const handleErrorDismiss = async () => {
               :class="
                 mode === option.id
                   ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] shadow-[inset_0_-2px_0_var(--md-sys-color-primary)]'
-                  : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]'
+                  : 'border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]'
               "
               :aria-pressed="mode === option.id"
               :aria-label="option.label"
@@ -626,22 +626,26 @@ const handleErrorDismiss = async () => {
               </span>
               <span
                 :id="`draw-mode-${option.id}-description`"
-                class="mt-1 block break-words text-xs leading-5"
+                class="mt-1 block break-words text-sm leading-5"
               >
                 {{ option.description }}
               </span>
             </button>
           </div>
 
-          <div class="mt-5 border-t border-[var(--md-sys-color-outline-variant)] pt-4">
+
+        </div>
+
+          <section aria-label="Active filters" class="mt-5 border-t border-[var(--md-sys-color-outline-variant)] pt-4">
             <div class="flex items-center justify-between gap-3">
-              <p class="m3-label">ACTIVE FILTERS</p>
+              <p class="m3-label">Active filters</p>
               <button
                 type="button"
-                class="m3-button m3-button--text min-h-8 px-2 py-1 text-xs !text-[var(--md-sys-color-on-surface)]"
+                class="m3-button m3-button--text min-h-11 px-2 py-1 text-sm !text-[var(--md-sys-color-on-surface)]"
+                aria-label="Filters"
                 @click="openOptions"
               >
-                Edit
+                Filters <span v-if="activeFilterCount">({{ activeFilterCount }})</span>
               </button>
             </div>
             <div v-if="filterChips.length" class="mt-3 flex flex-wrap gap-2">
@@ -649,11 +653,10 @@ const handleErrorDismiss = async () => {
                 {{ chip }}
               </span>
             </div>
-            <p v-else class="mt-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            <p v-else class="mt-2 text-base text-[var(--md-sys-color-on-surface-variant)]">
               No filters applied.
             </p>
-          </div>
-        </div>
+          </section>
 
         <button
           id="draw-randomize"
@@ -692,7 +695,7 @@ const handleErrorDismiss = async () => {
             </span>
             <button
               type="button"
-              class="m3-button min-h-9 bg-[var(--md-sys-color-inverse-on-surface)] px-4 py-1.5 text-xs text-[var(--md-sys-color-inverse-surface)]"
+              class="m3-button min-h-11 bg-[var(--md-sys-color-inverse-on-surface)] px-4 py-1.5 text-sm text-[var(--md-sys-color-inverse-surface)]"
               @click="skipReveal"
             >
               Skip reveal

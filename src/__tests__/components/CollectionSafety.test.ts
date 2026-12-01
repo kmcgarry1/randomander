@@ -290,3 +290,14 @@ describe("History and Saved destructive-action safety", () => {
     );
   });
 });
+
+it("identifies the stored pull in its restore action", async () => {
+  const { store } = renderWithStore(SavedView);
+  store.saved = [createRecord("long-name")];
+  await nextTick();
+  const action = screen.getByRole("button", { name: "View pull: Card long-name" });
+  await userEvent.setup().click(action);
+  expect(store.cards[0]?.name).toBe("Card long-name");
+  expect(store.saved).toHaveLength(1);
+  expect(store.history).toHaveLength(0);
+});
