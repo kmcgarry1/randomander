@@ -320,9 +320,9 @@ describe('Randomander', () => {
     renderApp()
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /^randomize$/i }))
-    await screen.findAllByText('Burakos, Party Leader')
+    await screen.findByRole('heading', { name: 'Burakos, Party Leader' })
 
-    const backgroundButton = screen.getByRole('button', {
+    const backgroundButton = await screen.findByRole('button', {
       name: /randomize background/i,
     })
     expect(screen.queryByRole('button', { name: /find commander/i })).not.toBeInTheDocument()
