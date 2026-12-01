@@ -6,12 +6,11 @@ const readableControl = async (control: Locator) => {
   await expect(control).toBeVisible()
   const metrics = await control.evaluate(element => {
     const style = getComputedStyle(element)
-    const box = element.getBoundingClientRect()
-    return { size: parseFloat(style.fontSize), width: box.width, height: box.height, transform: style.textTransform }
+    return { size: parseFloat(style.fontSize), transform: style.textTransform }
   })
   expect.soft(metrics.size).toBeGreaterThanOrEqual(14)
-  expect.soft(metrics.width).toBeGreaterThanOrEqual(44)
-  expect.soft(metrics.height).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => (await control.boundingBox())!.width).toBeGreaterThanOrEqual(44)
+  await expect.poll(async () => (await control.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   expect.soft(metrics.transform).not.toBe('uppercase')
 }
 
