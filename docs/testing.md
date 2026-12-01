@@ -126,6 +126,8 @@ WCAG A/AA axe scans; timeout and HTTP-failure recovery; and cancellation followe
 by a successful retry. The two responsive-evidence projects also stress long
 unbroken pair names and a modal double-faced card, measure document/card/control
 bounds, exercise both card faces, and attach screenshots and JSON measurements.
+At 200% root text, WebKit uses viewport screenshots to avoid its full-page
+size limit; the measurements still cover all cards and face controls.
 They verify that standard, simplified, and disabled ambient backdrops use only
 local CSS gradients and trigger no external asset request.
 
