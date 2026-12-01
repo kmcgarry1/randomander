@@ -812,11 +812,13 @@ test('[responsive evidence] contains long pair choices and a modal DFC at narrow
     )
 
     const isWebKit = testInfo.project.name.includes('webkit')
-    const exceedsWebKitScreenshotLimit =
+    // At 200% WebKit's full-page bounds can grow after measurement during screenshot preparation.
+    const useWebKitViewportScreenshot =
       isWebKit &&
-      documentSize.documentHeight * documentSize.devicePixelRatio >
-        webkitScreenshotPixelLimit
-    const screenshotMode = exceedsWebKitScreenshotLimit
+      (scenario.rootTextPercent === 200 ||
+        documentSize.documentHeight * documentSize.devicePixelRatio >
+          webkitScreenshotPixelLimit)
+    const screenshotMode = useWebKitViewportScreenshot
       ? 'viewport'
       : 'full-page'
     measurements.push({

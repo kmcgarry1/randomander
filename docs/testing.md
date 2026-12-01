@@ -126,6 +126,8 @@ WCAG A/AA axe scans; timeout and HTTP-failure recovery; and cancellation followe
 by a successful retry. The two responsive-evidence projects also stress long
 unbroken pair names and a modal double-faced card, measure document/card/control
 bounds, exercise both card faces, and attach screenshots and JSON measurements.
+At 200% root text, WebKit uses viewport screenshots to avoid its full-page
+size limit; the measurements still cover all cards and face controls.
 They verify that standard, simplified, and disabled ambient backdrops use only
 local CSS gradients and trigger no external asset request.
 
@@ -190,10 +192,17 @@ silently reach CI.
 ## Bundle budget
 
 `npm run build` finishes by measuring the generated assets with gzip level 9. It
-enforces a 90 KiB ceiling for total JavaScript, 75 KiB for the largest JavaScript
-chunk, and 20 KiB for total CSS. On the final local snapshot, Node 22 and Node 24
-both report 85.38 KiB total JavaScript across nine chunks, 69.49 KiB for the
-largest chunk, and 9.88 KiB CSS. Raising a ceiling
+enforces 100 KiB for application JavaScript, a separate 50 KiB for the on-demand
+result export chunk, 85 KiB for the largest JavaScript chunk, and 20 KiB for CSS.
+The Vite manifest check rejects a statically imported export entry, so the
+renderer cannot silently become part of initial loading. The export allowance
+does not provide headroom for unrelated application code.
+
+The `enhance-draw-results-ux` review explicitly approved this split and the UI
+allowance on 2026-12-01. The Node 24 build measures 97.58 KiB application code,
+46.43 KiB export, 82.84 KiB largest chunk, and 10.67 KiB CSS. The added renderer
+supports local result screenshots; it is fetched only after Share results is
+activated. No card data is sent to a screenshot service. Raising a ceiling
 requires explicit performance/release review and a pull-request rationale; it
 must not be an incidental response to a failed build.
 

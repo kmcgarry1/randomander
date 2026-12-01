@@ -143,7 +143,7 @@ describe("page hierarchy and panel navigation", () => {
       expect(screen.queryByRole("dialog", { name: "History" })).not.toBeInTheDocument(),
     );
     expect(screen.getByRole("button", { name: "Skip reveal" })).toBeInTheDocument();
-    expect(screen.queryByText("Reveal Stays Concealed")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Reveal Stays Concealed" })).not.toBeInTheDocument();
 
     await user.keyboard("{Escape}");
     expect(

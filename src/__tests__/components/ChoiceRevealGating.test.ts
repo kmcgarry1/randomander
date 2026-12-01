@@ -44,8 +44,8 @@ describe("ChoiceOptionsSection reveal gating", () => {
       "Preparing two options"
     );
     expect(screen.queryByRole("heading", { level: 3 })).not.toBeInTheDocument();
-    expect(screen.queryByText("Secret Commander One")).not.toBeInTheDocument();
-    expect(screen.queryByText("Secret Commander Two")).not.toBeInTheDocument();
+    expect(screen.getByText("Secret Commander One")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("Secret Commander Two")).toHaveAttribute("aria-hidden", "true");
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 

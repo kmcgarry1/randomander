@@ -17,7 +17,11 @@ for (const mode of ['Commander', 'Partner pair', '3-card spark']) {
       await page.getByRole('group', { name: 'Draw mode', exact: true }).getByRole('button', { name: mode, exact: true }).click()
     }
     await page.getByRole('button', { name: 'Randomize', exact: true }).click()
+    await expect(page.getByRole('dialog', { name: 'Shuffling cards...' })).toHaveCount(0)
     await expect(page.locator('[data-result-heading]')).toBeVisible()
+    const disclosures = page.getByRole('region', { name: 'Randomizer result' }).locator('summary')
+    await expect(disclosures).toHaveCount(cards.length)
+    for (const disclosure of await disclosures.all()) await expect(disclosure).toBeVisible()
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       const positions = await page.evaluate(() => ({
@@ -35,16 +39,13 @@ for (const mode of ['Commander', 'Partner pair', '3-card spark']) {
         // Establish the start once, then exercise native keyboard scrolling.
         // Calling focus() on every control does not reproduce Tab navigation.
         await page.locator('[data-result-heading]').focus()
+        await expect(page.locator('[data-result-heading]')).toBeFocused()
         const controlList = await allControls.all()
         for (const control of controlList) {
           // Tab through controls; external links may not participate in native tab order
           await page.keyboard.press('Tab')
-          const activeTag = await page.evaluate(() => {
-            const el = document.activeElement as HTMLElement
-            return el?.tagName.toLowerCase()
-          })
           // If tabbing landed on this control, verify its geometry and focus-visible
-          if (activeTag === (await control.evaluate((el: HTMLElement) => el.tagName.toLowerCase()))) {
+          if (await control.evaluate(el => el === document.activeElement)) {
             await expect(control).toBeFocused()
             await expect.poll(() => control.evaluate(element => {
               const box = element.getBoundingClientRect()
@@ -182,10 +183,13 @@ test('forced colors preserves keyboard focus and reading order', async ({ page }
   await page.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'active' })
   await page.goto('/')
   await page.getByRole('button', { name: 'Randomize', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Shuffling cards...' })).toHaveCount(0)
   const heading = page.getByRole('heading', { name: 'Accessible commander', exact: true })
-  await expect(heading).toBeVisible()
-  await heading.focus()
   const summary = page.locator('summary').first()
+  await expect(heading).toBeVisible()
+  await expect(summary).toBeVisible()
+  await heading.focus()
+  await expect(heading).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(summary).toBeFocused()
   await expect.poll(() => summary.evaluate(el => ({

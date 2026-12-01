@@ -140,7 +140,9 @@ export const installMockedUpstream = async (
     const requestUrl = route.request().url()
     const url = new URL(requestUrl)
 
-    if (isLocalRequest(url)) {
+    // WebKit can route large object URLs through this interception layer.
+    // Locally generated previews are not external network dependencies.
+    if (isLocalRequest(url) || (url.protocol === 'blob:' && isLocalRequest(new URL(url.origin)))) {
       await route.continue()
       return
     }

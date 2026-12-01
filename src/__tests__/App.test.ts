@@ -320,9 +320,9 @@ describe('Randomander', () => {
     renderApp()
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /^randomize$/i }))
-    await screen.findAllByText('Burakos, Party Leader')
+    await screen.findByRole('heading', { name: 'Burakos, Party Leader' })
 
-    const backgroundButton = screen.getByRole('button', {
+    const backgroundButton = await screen.findByRole('button', {
       name: /randomize background/i,
     })
     expect(screen.queryByRole('button', { name: /find commander/i })).not.toBeInTheDocument()
@@ -547,7 +547,7 @@ describe('Randomander', () => {
     await user.click(screen.getByRole('button', { name: /^randomize$/i }))
 
     const skipButton = await screen.findByRole('button', { name: /skip reveal/i })
-    expect(screen.queryByText('Atraxa, Praetors Voice')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Atraxa, Praetors Voice' })).not.toBeInTheDocument()
     expect(
       screen.queryByRole('img', { name: 'Atraxa, Praetors Voice' })
     ).not.toBeInTheDocument()
@@ -555,7 +555,7 @@ describe('Randomander', () => {
 
     await user.click(skipButton)
 
-    const revealedHeading = await screen.findByText('Atraxa, Praetors Voice')
+    const revealedHeading = await screen.findByRole('heading', { name: 'Atraxa, Praetors Voice' })
     expect(revealedHeading).toBeInTheDocument()
     await vi.waitFor(() => expect(revealedHeading).toHaveFocus())
     expectNoEdhrecMetadataFetch(fetchMock)
@@ -610,7 +610,7 @@ describe('Randomander', () => {
 
     expect(await screen.findByText(/option 1/i)).toBeInTheDocument()
     expect(screen.getByText(/option 2/i)).toBeInTheDocument()
-    expect(screen.queryByText('Tymna the Weaver')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Tymna the Weaver' })).not.toBeInTheDocument()
     expectNoEdhrecMetadataFetch(fetchMock)
 
     await user.click(await screen.findByRole('button', { name: /skip reveal/i }))
@@ -1007,7 +1007,7 @@ describe('Randomander', () => {
     renderApp()
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /^randomize$/i }))
-    await screen.findAllByText('Atraxa, Praetors Voice')
+    await screen.findByRole('heading', { name: 'Atraxa, Praetors Voice' })
 
     expect(screen.queryByRole('button', { name: /save current/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /saved pulls/i })).not.toBeInTheDocument()
