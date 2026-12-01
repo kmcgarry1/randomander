@@ -17,29 +17,29 @@
 ## 3. Readable results and card text (P1; U3, U4)
 
 - [x] 3.1 Extend CardRulesText and reveal-gating tests first for per-card disclosures, missing rules/images, all faces, independent option state, and reset on replacement; verify the missing integration is detected before implementation.
-- [ ] 3.2 Integrate native Card text disclosures into HeroStage and ChoiceOptionsSection using the existing CardRulesText component; verify no identity is exposed before reveal and completion, Skip reveal, and reduced-motion paths produce equivalent results.
-- [ ] 3.3 Move HeroStage result identity before artwork, associate facts with each card, and stack phone pair/spark groups; verify 320/390px long-name fixtures and 1440px mixed comparisons preserve complete images, option alignment, and independent face controls.
-- [ ] 3.4 Clarify result action grouping and mobile scroll clearance without adding fixed UI; verify Save, eligible partner actions, theme generation, links, and disclosures remain reachable by keyboard above the fixed draw/navigation area.
-- [ ] 3.5 Document result-reading and image-failure checks in docs/testing.md and attach representative screenshots; run relevant reveal, pairing, preference, and browser tests before the core-flow checkpoint commit.
+- [x] 3.2 Integrate native Card text disclosures into HeroStage and ChoiceOptionsSection using the existing CardRulesText component; verify no identity is exposed before reveal and completion, Skip reveal, and reduced-motion paths produce equivalent results.
+- [x] 3.3 Move HeroStage result identity before artwork, associate facts with each card, and stack phone pair/spark groups; verify 320/390px long-name fixtures and 1440px mixed comparisons preserve complete images, option alignment, and independent face controls.
+- [x] 3.4 Clarify result action grouping and mobile scroll clearance without adding fixed UI; verify Save, eligible partner actions, theme generation, links, and disclosures remain reachable by keyboard above the fixed draw/navigation area.
+- [x] 3.5 Document result-reading and image-failure checks in docs/testing.md and attach representative screenshots; run relevant reveal, pairing, preference, and browser tests before the core-flow checkpoint commit.
 
 ## 4. Collections and panel navigation (P2; U7, U8)
 
-- [ ] 4.1 Extend CollectionSafety and ModalFocus tests first for complete similar-prefix names, target-specific View pull labels, focus transfer to restored results, and close controls on scrolled panels; verify failures establish the new behavior.
-- [ ] 4.2 Update History and Saved entry hierarchy and restore labels without altering store persistence; verify paired/comparison grouping, empty guidance, 40-entry capacity consent, clear confirmations, and no fresh random draw or duplicate entry on View pull.
-- [ ] 4.3 Add the focused SupportPanel header slot and adapt History/Saved/Settings headers with a single sticky Close action; verify non-panel rendering, Escape, nested dialogs, invoking-control focus restoration, and preserved underlying draws.
-- [ ] 4.4 Capture long-collection and scrolled-settings evidence and document the focus handoff checks; run collection/modal tests and browser checks before the supporting-navigation checkpoint commit.
+- [x] 4.1 Extend CollectionSafety and ModalFocus tests first for complete similar-prefix names, target-specific View pull labels, focus transfer to restored results, and close controls on scrolled panels; verify failures establish the new behavior.
+- [x] 4.2 Update History and Saved entry hierarchy and restore labels without altering store persistence; verify paired/comparison grouping, empty guidance, 40-entry capacity consent, clear confirmations, and no fresh random draw or duplicate entry on View pull.
+- [x] 4.3 Add the focused SupportPanel header slot and adapt History/Saved/Settings headers with a single sticky Close action; verify non-panel rendering, Escape, nested dialogs, invoking-control focus restoration, and preserved underlying draws.
+- [x] 4.4 Capture long-collection and scrolled-settings evidence and document the focus handoff checks; run collection/modal tests and browser checks before the supporting-navigation checkpoint commit.
 
 ## 5. Settings, themes, and recovery presentation (P2; U10)
 
-- [ ] 5.1 Apply concise effect-first descriptions and readable sizing to Settings, theme scope/results, loading, error hints, and persistence feedback; verify all controls retain their previous effects and measured contrast includes opacity.
-- [ ] 5.2 Update user-facing text assertions where needed and verify ThemeGenerator, DrawRecovery, LoadingOverlay, and persistence tests pass; capture theme failure/retry, cancellation, and storage-warning screenshots in light/dark themes.
-- [ ] 5.3 Document representative feedback states and preference combinations in docs/testing.md; verify external-link hiding, price-provider selection, reduced motion, and reduced transparency remain effective before committing this increment.
+- [x] 5.1 Apply concise effect-first descriptions and readable sizing to Settings, theme scope/results, loading, error hints, and persistence feedback; verify all controls retain their previous effects and measured contrast includes opacity.
+- [x] 5.2 Update user-facing text assertions where needed and verify ThemeGenerator, DrawRecovery, LoadingOverlay, and persistence tests pass; capture theme failure/retry, cancellation, and storage-warning screenshots in light/dark themes.
+- [x] 5.3 Document representative feedback states and preference combinations in docs/testing.md; verify external-link hiding, price-provider selection, reduced motion, and reduced transparency remain effective before committing this increment.
 
 ## 6. Integrated acceptance
 
-- [ ] 6.1 Run the changed Playwright scenarios across available Chromium, Firefox, and WebKit projects with existing mocked upstream and axe tooling; verify no new accessibility findings, no unexpected outbound requests, and all specification scenarios pass.
-- [ ] 6.2 Review representative states at 320, 390, 768, and 1440px in light/dark themes; manually verify 200 percent browser zoom, enlarged default text, reduced motion, forced colors, and keyboard/screen-reader reading order; record actual results and any unavailable environment checks explicitly.
-- [ ] 6.3 Run npm run dev, npm run test, npm run build, and the applicable e2e suite; verify successful startup, passing tests, production policy and bundle checks, then record final evidence and remaining limitations in the implementation review.
+- [x] 6.1 Run the changed Playwright scenarios across available Chromium, Firefox, and WebKit projects with existing mocked upstream and axe tooling; verify no new accessibility findings, no unexpected outbound requests, and all specification scenarios pass.
+- [x] 6.2 Review representative states at 320, 390, 768, and 1440px in light/dark themes; manually verify 200 percent browser zoom, enlarged default text, reduced motion, forced colors, and keyboard/screen-reader reading order; record actual results and any unavailable environment checks explicitly.
+- [x] 6.3 Run npm run dev, npm run test, npm run build, and the applicable e2e suite; verify successful startup, passing tests, production policy and bundle checks, then record final evidence and remaining limitations in the implementation review.
 - [ ] 6.4 Check the final diff against the four delta specifications and the preserved commander-comparison requirements; verify no unintended storage/API changes, dependency additions, unrelated edits, or unreviewed global style expansion before the final local checkpoint commit.
 
 ## Workflow follow-up

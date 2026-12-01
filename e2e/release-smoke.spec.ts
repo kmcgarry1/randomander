@@ -283,7 +283,7 @@ test('recovers after a request timeout and an upstream HTTP failure', async ({
 
 test('cancels an in-flight draw from the modal and remains usable', async ({
   page,
-}) => {
+}, testInfo) => {
   const recovered = createCard('Commander After Cancellation')
   const cancelled = deferredCardResponse(createCard('Cancelled Commander'))
   const upstream = await installMockedUpstream(page, [
@@ -301,6 +301,10 @@ test('cancels an in-flight draw from the modal and remains usable', async ({
   await expect(loadingDialog).toBeVisible()
   await expect.poll(() => upstream.scryfallRequests.length).toBe(1)
   try {
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(theme => document.documentElement.classList.toggle('dark', theme === 'dark'), theme)
+      await testInfo.attach(`loading-${theme}`, { body: await page.screenshot(), contentType: 'image/png' })
+    }
     await loadingDialog.getByRole('button', { name: 'Cancel draw' }).click()
   } finally {
     cancelled.release()
@@ -314,6 +318,7 @@ test('cancels an in-flight draw from the modal and remains usable', async ({
 
   const cancellation = page.getByRole('alert')
   await expect(cancellation).toContainText('Draw cancelled.')
+  await testInfo.attach('cancelled-draw', { body: await page.screenshot(), contentType: 'image/png' })
   await cancellation.getByRole('button', { name: 'Try again' }).click()
   await expectResult(page, recovered.name)
   expect(upstream.scryfallRequests).toHaveLength(2)
@@ -353,8 +358,8 @@ test('[responsive evidence] contains long pair choices and a modal DFC at narrow
   ])
 
   await page.goto('/')
+  await selectMode(page, 'Partner pair')
   const { dialog } = await openOptions(page)
-  await dialog.getByRole('button', { name: /^Partner pair/i }).click()
   await dialog
     .getByRole('checkbox', { name: 'Show two partner options' })
     .check()

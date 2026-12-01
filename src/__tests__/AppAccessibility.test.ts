@@ -30,7 +30,7 @@ describe("page hierarchy and panel navigation", () => {
 
     expect(screen.queryByRole("list", { name: "Draw mode guide" })).not.toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Draw mode" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Change mode", exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change mode" })).toBeInTheDocument();
   });
 
   it("focuses every panel safely and gives empty collections a direct Draw route", async () => {
@@ -156,12 +156,12 @@ describe("page hierarchy and panel navigation", () => {
     const pinia = createPinia(); setActivePinia(pinia);
     const store = useRandomanderStore(); renderApp(pinia);
     const user = userEvent.setup();
-    await user.click(screen.getAllByRole("button", { name: "Filters", exact: true })[0]!);
+    await user.click(screen.getAllByRole("button", { name: "Filters" })[0]!);
     const dialog = await screen.findByRole("dialog", { name: "Randomizer options" });
-    await user.click(within(dialog).getByRole("button", { name: "White", exact: true }));
+    await user.click(within(dialog).getByRole("button", { name: "White" }));
     expect(store.options.selectedColors).toEqual(["W"]);
-    await user.click(within(dialog).getByRole("button", { name: "Change mode", exact: true }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Commander", exact: true })).toHaveFocus());
+    await user.click(within(dialog).getByRole("button", { name: "Change mode" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Commander" })).toHaveFocus());
     expect(store.options.selectedColors).toEqual(["W"]);
     expect(screen.getByRole("region", { name: "Active filters" })).toHaveTextContent("White");
   });

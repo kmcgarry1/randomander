@@ -200,9 +200,7 @@ const closeSettings = () => {
             <h3
               id="settings-theme-title"
               class="text-lg font-semibold text-[var(--md-sys-color-on-surface)]"
-            >
-              Theme
-            </h3>
+            >Appearance</h3>
           </div>
         </div>
 
@@ -230,9 +228,7 @@ const closeSettings = () => {
             <h3
               id="settings-display-title"
               class="text-lg font-semibold text-[var(--md-sys-color-on-surface)]"
-            >
-              Display controls
-            </h3>
+            >Display</h3>
           </div>
         </div>
 
@@ -256,7 +252,7 @@ const closeSettings = () => {
               <span class="block text-sm font-semibold">{{ item.label }}</span>
               <span
                 :id="`display-${item.key}-description`"
-                class="mt-1 block text-sm leading-5 opacity-80"
+                class="mt-1 block text-sm leading-5"
               >
                 {{ item.description }}
               </span>
@@ -270,14 +266,13 @@ const closeSettings = () => {
           </label>
           <div
             v-if="!AUTOMATED_EDHREC_METADATA_ENABLED"
-            class="border-t border-[var(--md-sys-color-outline-variant)] py-4 text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)]"
+            class="border-t border-[var(--md-sys-color-outline-variant)] py-4 text-base leading-6 text-[var(--md-sys-color-on-surface-variant)]"
           >
             <p class="font-semibold text-[var(--md-sys-color-on-surface)]">
-              Automated EDHREC metadata is disabled
+              Deck-count details are unavailable
             </p>
             <p class="mt-1">
-              This build does not request automated EDHREC deck counts. Validated
-              EDHREC links remain available and open only when you choose them.
+              Use the EDHREC links to explore decks. They open only when you choose them.
             </p>
           </div>
         </div>

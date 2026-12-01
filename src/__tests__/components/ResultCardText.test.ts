@@ -4,7 +4,7 @@ import HeroStage from '../../features/draw/components/HeroStage.vue'
 import ChoiceOptionsSection from '../../features/draw/components/ChoiceOptionsSection.vue'
 import type { ScryfallCard } from '../../lib/scryfall'
 
-const card: ScryfallCard = { id: 'readable', name: 'Readable Commander', type_line: 'Legendary Creature', oracle_text: 'Draw a card.' }
+const card: ScryfallCard = { id: 'readable', scryfall_uri: 'https://scryfall.com/card/test/readable', name: 'Readable Commander', type_line: 'Legendary Creature', oracle_text: 'Draw a card.' }
 const choiceProps = { choices: [{ id: 'a', cards: [card] }, { id: 'b', cards: [{ ...card, id: 'other', name: 'Other' }] }], isLoading: false, canRandomizeChoicePartner: () => false, onChoicePartner: () => {}, getPartnerButtonLabel: () => 'Find partner' }
 
 describe('result card text disclosures', () => {

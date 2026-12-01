@@ -10,7 +10,7 @@ test('legibility themes and enlarged text', async ({ page }, testInfo) => {
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 })
       await page.evaluate(() => document.documentElement.style.fontSize = '20px')
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       await page.screenshot({ path: testInfo.outputPath(`${theme}-${width}.png`), fullPage: true })
     }
   }

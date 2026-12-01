@@ -178,7 +178,7 @@ const closePanel = () => store.closePanel();
     >
       <button
         type="button"
-        class="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
+        class="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl text-left"
         aria-label="Go to draw"
         @click="openDestination('draw')"
       >

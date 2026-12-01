@@ -613,7 +613,7 @@ const handleErrorDismiss = async () => {
               :class="
                 mode === option.id
                   ? 'border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] shadow-[inset_0_-2px_0_var(--md-sys-color-primary)]'
-                  : 'border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]'
+                  : 'border-[var(--md-sys-color-outline)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)]'
               "
               :aria-pressed="mode === option.id"
               :aria-label="option.label"
