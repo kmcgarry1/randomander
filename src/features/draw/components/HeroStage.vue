@@ -70,7 +70,7 @@ const edhrecLinkText = computed(() => {
     <p class="m3-label">{{ eyebrow }}</p>
 
     <div v-if="displayCards.length" class="mt-4 sm:mt-6">
-      <div v-if="revealComplete" class="mb-6">
+      <div class="mb-6" :class="{ invisible: !revealComplete }" :aria-hidden="!revealComplete" :inert="!revealComplete">
         <h2
           data-result-heading
           tabindex="-1"
@@ -90,7 +90,7 @@ const edhrecLinkText = computed(() => {
           class="min-w-0 w-full max-w-xs"
           role="listitem"
         >
-          <div v-if="revealComplete" class="space-y-3 text-left">
+          <div class="space-y-3 text-left" :class="{ invisible: !revealComplete }" :aria-hidden="!revealComplete" :inert="!revealComplete">
             <h3 v-if="displayCards.length > 1" class="break-words text-lg font-semibold [overflow-wrap:anywhere]">{{ card.name }}</h3>
             <div class="flex flex-wrap items-center gap-2 text-sm text-[var(--md-sys-color-on-surface-variant)]">
               <ManaIdentity :colors="card.color_identity ?? []" compact />
@@ -108,14 +108,14 @@ const edhrecLinkText = computed(() => {
               :total-duration-ms="revealDurationMs"
             />
           </div>
-          <div v-if="revealComplete" class="mt-4">
-            <CardTextDisclosure :key="card.id" :card="card" />
+          <div class="mt-4 min-h-11" :class="{ invisible: !revealComplete }" :aria-hidden="!revealComplete" :inert="!revealComplete">
+            <CardTextDisclosure v-if="revealComplete" :key="card.id" :card="card" />
           </div>
         </article>
       </div>
 
       <div class="mx-auto mt-6 max-w-2xl sm:mt-8" aria-live="polite">
-        <template v-if="revealComplete">
+        <div :class="{ invisible: !revealComplete }" :aria-hidden="!revealComplete" :inert="!revealComplete">
 
 
           <div v-if="showLinks" class="mt-5 flex flex-wrap justify-center gap-2">
@@ -147,12 +147,7 @@ const edhrecLinkText = computed(() => {
               {{ edhrecLinkText }} unavailable
             </span>
           </div>
-        </template>
-        <template v-else>
-          <p class="text-2xl font-bold">
-            {{ revealActive ? "The cards are turning..." : "Preparing your pull..." }}
-          </p>
-        </template>
+        </div>
       </div>
     </div>
 
@@ -169,7 +164,7 @@ const edhrecLinkText = computed(() => {
       </p>
 
     </div>
-    <div v-if="revealComplete" class="mt-4">
+    <div v-if="displayCards.length" class="mt-4 min-h-11" :class="{ invisible: !revealComplete }" :aria-hidden="!revealComplete" :inert="!revealComplete">
       <button v-if="themeAvailable" type="button" class="m3-button m3-button--tonal" @click="emit('generate-theme')">Generate random theme</button>
       <ThemeResultView :result="themeResult" :show-links="showLinks" />
     </div>

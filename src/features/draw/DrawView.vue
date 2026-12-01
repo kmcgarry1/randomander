@@ -41,6 +41,9 @@ import ErrorBanner from "./components/ErrorBanner.vue";
 import { useHeroSummary } from "./composables/useHeroSummary";
 import SavedCapacityDialog from "../saved/components/SavedCapacityDialog.vue";
 import type { RecoveryHint } from "../../lib/errorMessages";
+import { useToast } from "../../composables/useToast";
+import FloatingButtonContainer from "./components/FloatingButtonContainer.vue";
+import ShareResultsButton from "./components/ShareResultsButton.vue";
 
 const REVEAL_TOTAL_MS = 2400;
 const REVEAL_PRELOAD_TIMEOUT_MS = 4000;
@@ -178,7 +181,8 @@ const {
   result: themeResult, generate: generateTheme, close: closeTheme,
 } = useThemeGenerator(revealComplete);
 const saveCapacityDialogOpen = ref(false);
-const actionAnnouncement = ref("");
+const { notify } = useToast();
+const exportTarget = ref<HTMLElement | null>(null);
 const randomizeButtonRef = ref<HTMLButtonElement | null>(null);
 const isRecoveringFromError = ref(false);
 const recoverySuccessMessage = ref("");
@@ -379,9 +383,7 @@ const retryDraw = () => {
 };
 
 const announce = async (message: string) => {
-  actionAnnouncement.value = "";
-  await nextTick();
-  actionAnnouncement.value = message;
+  notify(message);
 };
 
 const handleSave = async () => {
@@ -531,10 +533,12 @@ const handleErrorDismiss = async () => {
 </script>
 
 <template>
-  <section class="relative mx-auto w-full min-w-0 max-w-[100rem] px-3 py-4 sm:px-6 sm:py-8">
-    <p class="sr-only" role="status" aria-live="polite" aria-atomic="true">
-      {{ actionAnnouncement }}
-    </p>
+  <section class="relative mx-auto w-full min-w-0 max-w-[100rem] px-3 pt-4 pb-40 sm:px-6 sm:pt-8 sm:pb-40">
+    <FloatingButtonContainer v-if="revealInProgress">
+      <button type="button" class="m3-button m3-button--tonal shadow-lg" @click="skipReveal">Skip reveal</button>
+    </FloatingButtonContainer>
+    <ShareResultsButton v-else-if="revealComplete && hasResults && !isLoading" :key="activeResultKey" :target="exportTarget" :mode="isChoiceMode ? 'choices' : mode" />
+    <FloatingButtonContainer v-else />
     
     <ErrorBanner
       :error="lastError"
@@ -683,25 +687,7 @@ const handleErrorDismiss = async () => {
         />
 
         <div class="relative z-10">
-          <div
-            v-if="revealInProgress"
-            class="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-[var(--md-sys-color-inverse-surface)] px-4 py-3 text-[var(--md-sys-color-inverse-on-surface)]"
-            role="status"
-            aria-live="polite"
-          >
-            <span class="flex items-center gap-2 text-sm font-semibold">
-              <SparklesIcon class="h-5 w-5" aria-hidden="true" />
-              Revealing your pull
-            </span>
-            <button
-              type="button"
-              class="m3-button min-h-11 bg-[var(--md-sys-color-inverse-on-surface)] px-4 py-1.5 text-sm text-[var(--md-sys-color-inverse-surface)]"
-              @click="skipReveal"
-            >
-              Skip reveal
-            </button>
-          </div>
-
+          <div ref="exportTarget" data-export-result>
           <ChoiceOptionsSection
             v-if="isChoiceMode && choices.length"
             :choices="choices"
@@ -709,7 +695,7 @@ const handleErrorDismiss = async () => {
             :theme-result="themeResult"
             @generate-theme="openTheme"
             :is-loading="isLoading || revealInProgress"
-            :show-links="display.showLinks && revealComplete"
+            :show-links="display.showLinks"
             :price-provider="display.priceProvider"
             :can-randomize-choice-partner="canRandomizeChoicePartner"
             :on-choice-partner="handleChoicePartner"
@@ -728,7 +714,7 @@ const handleErrorDismiss = async () => {
             :hero-cards="heroCards"
             :hero-scryfall-url="heroScryfallUrl"
             :hero-edhrec-url="heroEdhrecUrl"
-            :show-links="display.showLinks && revealComplete"
+            :show-links="display.showLinks"
             :price-provider="display.priceProvider"
             :mode="mode"
             :reveal-active="isRevealActive"
@@ -736,6 +722,7 @@ const handleErrorDismiss = async () => {
             :reveal-duration-ms="REVEAL_TOTAL_MS"
           />
 
+          </div>
           <div
             v-if="errorMessage && !lastError"
             class="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-[var(--md-sys-color-error-container)] px-4 py-3 text-sm text-[var(--md-sys-color-on-error-container)]"
