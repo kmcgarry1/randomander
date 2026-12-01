@@ -103,7 +103,7 @@ onBeforeUnmount(() => {
         <button type="button" role="menuitem" tabindex="-1" aria-label="Copy" class="m3-button m3-button--tonal" @click="copy">Copy</button>
       </div>
     </div>
-    <button ref="trigger" type="button" aria-label="Share results" aria-haspopup="menu" :aria-expanded="Boolean(preview)" :aria-controls="preview ? menuId : undefined" :aria-busy="busy" :disabled="busy" class="m3-button m3-button--tonal shadow-lg" @click="open" @keydown.down.prevent="open" @keydown.esc.prevent="close()">
+    <button ref="trigger" type="button" aria-label="Share results" aria-haspopup="menu" :aria-expanded="Boolean(preview)" :aria-controls="preview ? menuId : undefined" :aria-busy="busy" :disabled="busy" class="m3-button m3-button--filled shadow-lg" @click="open" @keydown.down.prevent="open" @keydown.esc.prevent="close()">
       {{ busy ? 'Preparing image…' : 'Share results' }}
     </button>
   </FloatingButtonContainer>

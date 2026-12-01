@@ -20,6 +20,48 @@ test('skipping reveal and saving keep the cards in place', async ({ page }) => {
   expect(await positions()).toEqual(before)
 })
 
+test('share button stays opaque and readable while scrolling in both themes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 })
+  await installMockedUpstream(page, [cardResponse(createCard('Visible Commander'))])
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'light' })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Randomize', exact: true }).click()
+  const share = page.getByRole('button', { name: 'Share results' })
+  await expect(share).toBeVisible()
+
+  for (const theme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: theme })
+    await expect.poll(() => page.locator('html').evaluate(el => el.classList.contains('dark'))).toBe(theme === 'dark')
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+    const after = await share.boundingBox()
+    expect(after!.y).toBeGreaterThanOrEqual(0)
+    expect(after!.y + after!.height).toBeLessThanOrEqual(600)
+    expect(await share.evaluate(button => getComputedStyle(button.closest('[data-floating-actions]')!).position)).toBe('fixed')
+    const { alpha, contrast } = await share.evaluate(button => {
+      const style = getComputedStyle(button)
+      const context = document.createElement('canvas').getContext('2d')!
+      const pixel = (color: string) => {
+        context.clearRect(0, 0, 1, 1)
+        context.fillStyle = color
+        context.fillRect(0, 0, 1, 1)
+        return Array.from(context.getImageData(0, 0, 1, 1).data)
+      }
+      const background = pixel(style.backgroundColor)
+      const foreground = pixel(style.color)
+      const luminance = (color: number[]) => color.slice(0, 3).reduce((sum, channel, index) => {
+        const value = channel / 255
+        return sum + (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][index]!
+      }, 0)
+      const [lighter, darker] = [luminance(background), luminance(foreground)].sort((a, b) => b - a)
+      return { alpha: background[3], contrast: (lighter! + 0.05) / (darker! + 0.05) }
+    })
+    expect(alpha).toBe(255)
+    expect(contrast).toBeGreaterThanOrEqual(4.5)
+    await page.evaluate(() => window.scrollTo(0, 0))
+  }
+})
+
 test('exports a completed commander with a preview and keyboard-accessible actions', async ({ page, browserName }, testInfo) => {
   await installMockedUpstream(page, [cardResponse(createCard('Export Commander', { color_identity: ['W', 'U'] }))])
   await page.emulateMedia({ reducedMotion: 'reduce' })
