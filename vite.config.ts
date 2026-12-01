@@ -8,5 +8,6 @@ export default defineConfig({
   base: '/',
   build: {
     target: 'es2020',
+    manifest: true,
   },
 })
