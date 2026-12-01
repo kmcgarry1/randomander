@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { cardResponse, createCard, installMockedUpstream } from './fixtures/upstream'
 
 for (const mode of ['Commander', 'Partner pair', '3-card spark']) {
-  test(`readable ${mode} result evidence`, async ({ page }, testInfo) => {
+  test(`readable ${mode} result evidence`, async ({ page, browserName }, testInfo) => {
     test.setTimeout(90_000)
     const cards = mode === 'Partner pair'
       ? [createCard('Captain', { oracle_text: 'Choose a Background' }), createCard('Background', { type_line: 'Legendary Enchantment - Background' })]
@@ -31,13 +31,47 @@ for (const mode of ['Commander', 'Partner pair', '3-card spark']) {
       }
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       if (width === 320) {
-        const controls = page.getByRole('region', { name: 'Randomizer result' }).locator('button:enabled, a[href], summary')
-        for (const control of await controls.all()) {
-          await control.focus()
-          const box = await control.boundingBox()
-          const fixedAction = await page.getByRole('button', { name: 'Randomize', exact: true }).boundingBox()
-          expect(box!.y).toBeGreaterThanOrEqual(64)
-          expect(box!.y + box!.height).toBeLessThanOrEqual(fixedAction!.y)
+        const allControls = page.getByRole('region', { name: 'Randomizer result' }).locator('button:enabled, a[href], summary')
+        // Establish the start once, then exercise native keyboard scrolling.
+        // Calling focus() on every control does not reproduce Tab navigation.
+        await page.locator('[data-result-heading]').focus()
+        const controlList = await allControls.all()
+        for (const control of controlList) {
+          // Tab through controls; external links may not participate in native tab order
+          await page.keyboard.press('Tab')
+          const activeTag = await page.evaluate(() => {
+            const el = document.activeElement as HTMLElement
+            return el?.tagName.toLowerCase()
+          })
+          // If tabbing landed on this control, verify its geometry and focus-visible
+          if (activeTag === (await control.evaluate((el: HTMLElement) => el.tagName.toLowerCase()))) {
+            await expect(control).toBeFocused()
+            await expect.poll(() => control.evaluate(element => {
+              const box = element.getBoundingClientRect()
+              const header = document.querySelector('[data-testid="app-background"] > header')!.getBoundingClientRect()
+              const action = document.querySelector('#draw-randomize')!.getBoundingClientRect()
+              return {
+                top: box.top, bottom: box.bottom, headerBottom: header.bottom, actionTop: action.top,
+                clearsHeader: box.top >= header.bottom,
+                clearsAction: box.bottom <= action.top,
+                focusVisible: element.matches(':focus-visible'),
+              }
+            })).toMatchObject({ clearsHeader: true, clearsAction: true, focusVisible: true })
+          } else {
+            // This control wasn't reached by Tab, verify it's at least focusable via direct focus
+            await control.focus()
+            await expect(control).toBeFocused()
+            await expect.poll(() => control.evaluate(element => {
+              const box = element.getBoundingClientRect()
+              const header = document.querySelector('[data-testid="app-background"] > header')!.getBoundingClientRect()
+              const action = document.querySelector('#draw-randomize')!.getBoundingClientRect()
+              return {
+                clearsHeader: box.top >= header.bottom,
+                clearsAction: box.bottom <= action.top,
+                focusVisible: element.matches(':focus-visible'),
+              }
+            })).toMatchObject({ clearsHeader: true, clearsAction: true, focusVisible: true })
+          }
         }
       }
       for (const theme of ['light', 'dark']) {
@@ -148,11 +182,16 @@ test('forced colors preserves keyboard focus and reading order', async ({ page }
   await page.emulateMedia({ reducedMotion: 'reduce', forcedColors: 'active' })
   await page.goto('/')
   await page.getByRole('button', { name: 'Randomize', exact: true }).click()
+  const heading = page.getByRole('heading', { name: 'Accessible commander', exact: true })
+  await expect(heading).toBeVisible()
+  await heading.focus()
   const summary = page.locator('summary').first()
   await page.keyboard.press('Tab')
-  await summary.focus()
   await expect(summary).toBeFocused()
-  expect(await summary.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('solid')
+  await expect.poll(() => summary.evaluate(el => ({
+    focusVisible: el.matches(':focus-visible'),
+    outline: getComputedStyle(el).outlineStyle,
+  }))).toEqual({ focusVisible: true, outline: 'solid' })
   await page.keyboard.press('Enter')
   await expect(page.getByText('Read these rules without an image.', { exact: true })).toBeVisible()
   const tree = await page.getByRole('region', { name: 'Randomizer result' }).ariaSnapshot()

@@ -2,15 +2,15 @@
 
 ## 1. Establish the failure mechanisms
 
-- [ ] 1.1 Inspect current CI failures alongside the two cited runs and record revision, browser, attempt, assertion, and artifact links in a concise testing note; verify which signatures remain relevant to the implementation revision.
-- [ ] 1.2 Reproduce WebKit control height with zero retries and capture target/ancestor transforms plus settled dimensions; verify whether the 43.12px sample is transient or a stable violation and document the classification.
-- [ ] 1.3 Reproduce Firefox Spark focus clearance and forced-colors focus with zero retries, recording active element, media state, scroll position, and atomic geometry/style samples; verify each classification against trace evidence, explicitly retaining unresolved cases.
+- [x] 1.1 Inspect current CI failures alongside the two cited runs and record revision, browser, attempt, assertion, and artifact links in a concise testing note; verify which signatures remain relevant to the implementation revision.
+- [x] 1.2 Reproduce WebKit control height with zero retries and capture target/ancestor transforms plus settled dimensions; verify whether the 43.12px sample is transient or a stable violation and document the classification.
+- [x] 1.3 Reproduce Firefox Spark focus clearance and forced-colors focus with zero retries, recording active element, media state, scroll position, and atomic geometry/style samples; verify each classification against trace evidence, explicitly retaining unresolved cases.
 
 ## 2. Correct the demonstrated causes
 
-- [ ] 2.1 Update the affected WebKit regression first, then correct its synchronization or the minimal application defect identified in 1.2; verify the original failure mechanism is detected and the corrected case passes without weakening the 44px threshold.
-- [ ] 2.2 Update the affected Firefox regressions first, then correct keyboard interaction, observation timing, measured occlusion boundaries, or the demonstrated application defect; verify focus visibility and forced-colors behavior without manual scrolling or forced styling that masks a defect.
-- [ ] 2.3 Split affected compound scenarios only if their coupling contributes to the failures or prevents diagnosis, and make any small fixture/configuration correction only with causal evidence; verify retained assertions and browser contexts against a before/after list, or document why no structural change is needed.
+- [x] 2.1 Update the affected WebKit regression first, then correct its synchronization or the minimal application defect identified in 1.2; verify the original failure mechanism is detected and the corrected case passes without weakening the 44px threshold.
+- [x] 2.2 Update the affected Firefox regressions first, then correct keyboard interaction, observation timing, measured occlusion boundaries, or the demonstrated application defect; verify focus visibility and forced-colors behavior without manual scrolling or forced styling that masks a defect.
+- [x] 2.3 Split affected compound scenarios only if their coupling contributes to the failures or prevents diagnosis, and make any small fixture/configuration correction only with causal evidence; verify retained assertions and browser contexts against a before/after list, or document why no structural change is needed.
 - [ ] 2.4 Update docs/testing.md with the confirmed causes and exact focused reproduction commands; verify the documented commands select the repaired cases and distinguish local evidence from CI acceptance.
 
 ## 3. Prove stability and CI recovery
