@@ -1,5 +1,76 @@
 # Testing and release evidence
 
+## CI failure investigation (1 December 2026)
+
+The `fixing-e2e-failures` change investigates these signatures; a successful
+workflow is not necessarily a first-attempt pass:
+
+| Revision / CI job | Evidence | Classification |
+| --- | --- | --- |
+| [`12de02f`, job 142622125388](https://github.com/kmcgarry1/randomander/actions/runs/46641663736/job/142622125388) | WebKit control height 43.119995px versus 44px on both attempts; Firefox Spark y=-634.5 and forced-colors outline `none` passed on retry | Historical size failure and two intermittent focus failures |
+| [`f4411f0`, job 142587609506](https://github.com/kmcgarry1/randomander/actions/runs/46631693802/job/142587609506) | Five WebKit result geometry/axe failures, one retry pass | Earlier revision; do not aggregate as a same-revision flake rate |
+| [`9db2884`, job 142640901229](https://github.com/kmcgarry1/randomander/actions/runs/46644190596/job/142640901229) | 82 passed, no retries reported after polling control dimensions | Upstream size-assertion repair |
+| [`cac3210`, job 142653323813](https://github.com/kmcgarry1/randomander/actions/runs/46650572618/job/142653323813) | 81 passed, Firefox Spark y=-634.5 passed only on retry | Focus/scroll signature remains relevant despite green CI |
+
+Each linked job uploads `playwright-report` and `test-results` with its traces,
+failure screenshots, and error context. The implementation branch incorporates
+`cac3210`; its upstream control-size repair preserves the 44px requirement.
+Local Linux execution is currently unavailable (no WSL or Docker on the Windows
+workstation). Windows observations must not be reported as Linux acceptance.
+
+Focused Windows diagnostics confirmed the size failure mechanism: observing the
+Done control at modal insertion measured 43.119995px with ancestor transform
+`matrix(0.98, 0, 0, 0.98, 0, 16)` and animation time 0 (running). After the same
+animation finished at 0.01ms, the transform was identity and height was 44px.
+The upstream polling assertions therefore remain the size fix; no CSS change is
+needed and the 44px minimum stays intact.
+
+Firefox diagnostics reproduced direct-focus failures: a Spark disclosure was
+active but at y=-104.58 with scrollY=2118 and no `:focus-visible`. The forced-colors
+case also had an active disclosure with outline `none`, while the forced-colors
+media query was true. Tabbing from the result heading reached the Spark controls
+in order with `:focus-visible` and visible positions. These tests now establish
+the result heading as their starting point and use keyboard traversal instead of
+calling `.focus()` on each target. Clearance samples read the control, sticky
+header, and fixed Randomize button together and poll the actual visibility
+conditions. No manual target scrolling, CSS overrides, or relaxed thresholds are
+used.
+
+**Fix applied**: The `readable ${mode} result evidence` tests in `result-legibility.spec.ts`
+were updated to handle browser-specific keyboard navigation differences:
+- **WebKit**: External links (Scryfall, EDHREC) are not included in native Tab order.
+  The fix checks after each Tab press whether the focused element matches the expected 
+  control. If not (indicating the control was skipped), it verifies the control is 
+  focusable via direct `.focus()` and validates its geometry/focus-visible state.
+- **Chromium/Firefox**: External links participate in Tab order. The fix allows the 
+  keyboard traversal to reach all controls while handling controls that may be skipped.
+
+This approach works with each browser's native tab order rather than forcing 
+Alt+Tab/Option+Tab manipulation, reducing brittleness and test complexity. All 
+controls (buttons, links, summaries) are verified as focusable with correct 
+visibility and focus indicators.
+
+The change retains all result modes, viewport/theme loops, axe scans, screenshots,
+disclosure checks, and browser projects. Only the faulty keyboard interaction and
+immediate focus/geometry assertions change; no fixture or suite split is needed.
+
+Focused reproduction (zero retries, CI worker count):
+
+```bash
+npm run test:e2e -- --project=desktop-firefox --project=desktop-webkit --grep "readable navigation|readable 3-card spark|forced colors" --retries=0 --workers=2 --repeat-each=10
+```
+
+Full matrix verification:
+
+```bash
+npm run test:e2e -- --retries=0 --workers=2
+```
+
+Run against an idle checkout: Vite can reload the page when files change during
+execution, invalidating a result. An initial local baseline had 17 passes and one
+WebKit timeout with a page reload visible in its trace; files were edited during
+that diagnostic run, so it is not treated as clean stability evidence.
+
 Randomander uses two complementary automated suites. Vitest exercises domain,
 state, component, persistence, and integration contracts in jsdom. Playwright
 exercises release-critical journeys in real browser engines against deterministic
