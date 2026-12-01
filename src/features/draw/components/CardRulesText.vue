@@ -45,7 +45,7 @@ const textFaces = computed<TextFace[]>(() => {
 
 <template>
   <section
-    class="min-w-0 max-w-full rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-3"
+    class="min-w-0 max-w-full rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-3 text-[var(--md-sys-color-on-surface)]"
     :aria-label="`Card text for ${card.name}`"
   >
     <p class="m3-label">Card text</p>

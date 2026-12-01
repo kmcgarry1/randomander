@@ -20,11 +20,14 @@ for (const mode of ['Commander', 'Partner pair', '3-card spark']) {
     await expect(page.locator('[data-result-heading]')).toBeVisible()
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 })
-      const heading = await page.locator('[data-result-heading]').boundingBox()
-      const images = await page.locator('.prestige-card').all()
-      expect((await images[0]!.boundingBox())!.y).toBeGreaterThan(heading!.y)
-      if (width < 640 && images.length > 1) {
-        expect((await images[1]!.boundingBox())!.y).toBeGreaterThan((await images[0]!.boundingBox())!.y)
+      const positions = await page.evaluate(() => ({
+        heading: document.querySelector('[data-result-heading]')!.getBoundingClientRect().y,
+        cards: Array.from(document.querySelectorAll('.prestige-card'), card => card.getBoundingClientRect().y),
+      }))
+      expect(positions.cards).toHaveLength(cards.length)
+      expect(positions.cards[0]!).toBeGreaterThan(positions.heading)
+      if (width < 640 && positions.cards.length > 1) {
+        expect(positions.cards[1]!).toBeGreaterThan(positions.cards[0]!)
       }
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       if (width === 320) {
@@ -53,8 +56,15 @@ for (const mode of ['Commander', 'Partner pair', '3-card spark']) {
     }
     await page.locator('summary').first().click()
     await expect(page.getByRole('region', { name: `Card text for ${cards[0]!.name}` })).toBeVisible()
-    const scan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
-    expect(scan.violations).toEqual([])
+    for (const theme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme: theme as 'light' | 'dark' })
+      await expect.poll(() => page.locator('html').evaluate(el => el.classList.contains('dark'))).toBe(theme === 'dark')
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+      const rules = page.getByRole('region', { name: `Card text for ${cards[0]!.name}` })
+      await expect.poll(() => rules.getByText(cards[0]!.oracle_text!, { exact: true }).evaluate(el => getComputedStyle(el).color === getComputedStyle(document.body).color)).toBe(true)
+      const scan = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
+      expect(scan.violations).toEqual([])
+    }
     expect(upstream.unexpectedExternalRequests).toEqual([])
   })
 }
