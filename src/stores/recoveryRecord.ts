@@ -134,6 +134,7 @@ const isOptions = (value: unknown): value is OptionsState => {
     typeof value.limitByDecks === 'boolean' &&
     Number.isSafeInteger(value.maxDecks) &&
     typeof value.twoChoices === 'boolean' &&
+    typeof value.excludeUniversesBeyond === 'boolean' &&
     typeof value.excludeGameChangers === 'boolean' &&
     typeof value.useRankCutoff === 'boolean' &&
     (value.colorCountMode === 'up-to' ||
@@ -169,7 +170,15 @@ const decodeChoices = (value: unknown): CommanderChoice[] | null => {
   return choices
 }
 
+// Normalize only an absent optional field; malformed supplied values still fail validation.
+const normalizeLegacyOptions = (value: unknown): unknown =>
+  isRecord(value) && isRecord(value.options)
+    ? { ...value, options: { ...value.options, excludeUniversesBeyond:
+        value.options.excludeUniversesBeyond === undefined ? false : value.options.excludeUniversesBeyond } }
+    : value
+
 const decodePullRecord = (value: unknown): PullRecord | null => {
+  value = normalizeLegacyOptions(value)
   if (
     !isRecord(value) ||
     typeof value.id !== 'string' ||
@@ -220,6 +229,7 @@ const storageTargetsFor = (
 export const decodeRecoveryOperation = (
   value: unknown
 ): RecoveryOperationDescriptor | null => {
+  value = normalizeLegacyOptions(value)
   if (!isRecord(value) || typeof value.kind !== 'string') return null
   if (
     value.kind === 'draw' ||

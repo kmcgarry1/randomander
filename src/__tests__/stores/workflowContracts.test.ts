@@ -37,6 +37,7 @@ const recordOptions: OptionsState = {
   maxDecks: 1000,
   twoChoices: false,
   excludeGameChangers: false,
+  excludeUniversesBeyond: false,
   useRankCutoff: false,
   colorCountMode: 'exactly',
 }

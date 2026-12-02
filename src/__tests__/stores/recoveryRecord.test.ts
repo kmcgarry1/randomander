@@ -38,6 +38,7 @@ const options = {
   maxDecks: 1000,
   twoChoices: false,
   excludeGameChangers: false,
+  excludeUniversesBeyond: false,
   useRankCutoff: false,
   colorCountMode: 'up-to' as const,
 }

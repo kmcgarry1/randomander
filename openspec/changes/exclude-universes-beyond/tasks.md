@@ -2,8 +2,8 @@
 
 ## 1. Preference and persistence contract
 
-- [ ] 1.1 Add failing tests for default-off behavior and round trips of enabled/disabled `excludeUniversesBeyond` through preferences, History/Saved options, and recovery records; verify missing fields in supported older records default to false without dropping valid records, and malformed values follow existing decoder policy.
-- [ ] 1.2 Add the option to `OptionsState`, defaults, explicit persistence encoding/decoding, and recovery normalization/validation; verify the new persistence and recovery tests pass without changing storage-envelope versions or existing collection contents.
+- [x] 1.1 Add failing tests for default-off behavior and round trips of enabled/disabled `excludeUniversesBeyond` through preferences, History/Saved options, and recovery records; verify missing fields in supported older records default to false without dropping valid records, and malformed values follow existing decoder policy.
+- [x] 1.2 Add the option to `OptionsState`, defaults, explicit persistence encoding/decoding, and recovery normalization/validation; verify the new persistence and recovery tests pass without changing storage-envelope versions or existing collection contents.
 - [ ] 1.3 Add tests first for snapshotting, configuration-change cancellation, stale-response rejection, and replay restoring the captured exclusion value; wire request signatures, workflow invalidation, and provenance, and verify those tests pass with History unchanged after cancelled work.
 - [ ] 1.4 Document the optional-field compatibility rule and effective-mode rule alongside option decoding/query construction; verify comments match the tested default and Spark retention behavior.
 

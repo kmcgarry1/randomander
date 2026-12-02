@@ -22,6 +22,7 @@ const options: OptionsState = {
   maxDecks: 1000,
   twoChoices: true,
   excludeGameChangers: false,
+  excludeUniversesBeyond: false,
   useRankCutoff: false,
   colorCountMode: 'up-to',
 }

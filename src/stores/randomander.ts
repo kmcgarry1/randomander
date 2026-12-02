@@ -151,6 +151,7 @@ export type OptionsState = {
   limitByDecks: boolean
   maxDecks: number
   twoChoices: boolean
+  excludeUniversesBeyond: boolean
   excludeGameChangers: boolean
   useRankCutoff: boolean
   colorCountMode: 'up-to' | 'exactly'
