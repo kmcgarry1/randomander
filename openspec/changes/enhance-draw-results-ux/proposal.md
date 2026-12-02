@@ -10,7 +10,7 @@ The draw results experience needs three improvements that directly impact user s
 
 ## What Changes
 
-- **Add a "Share Results" button** that exports the current draw result as a downloadable image or clipboard-ready screenshot, capturing the commander card(s) and any active tags/themes in a shareable format.
+- **Add a "Share Results" button** that exports the current draw result as a downloadable image or clipboard-ready screenshot, capturing card artwork and any active theme badges in a clean, responsive image. Export omits application controls, links, separate color identity, rules text, prices, and repeated card metadata.
 - **Stabilize result UI layout** by reserving space for the skip-reveal button during reveal and preventing toaster notifications from shifting the page content during the save announcement.
 - **Improve tag visibility** through visual design refinements—increased prominence for the tag button, clearer labeling, and better contrast in the tags panel.
 

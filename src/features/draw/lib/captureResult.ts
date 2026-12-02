@@ -1,4 +1,5 @@
 import html2canvas from 'html2canvas'
+import { buildExportLayout } from './buildExportLayout'
 
 const unavailable = 'Image export is unavailable in this browser. Try a newer browser or take a screenshot.'
 const failed = 'Your image could not be prepared. Please try again.'
@@ -71,13 +72,12 @@ function normalizeColors(document: Document) {
   }
 }
 
-/** Capture the entire HeroStage/ChoiceOptionsSection at its existing width.
- * Keeping the viewport and scroll size preserves mobile columns and tall grids.
- * Only the clone is adjusted; capture never moves or restyles the user's draw.
+/** Retain the result width, but let the clean artwork composition set its height.
+ * Only the cloned document changes; live controls, text and focus remain intact.
  */
 export async function captureResult(target: HTMLElement): Promise<{ jpeg: Blob; png: Blob }> {
   if (!document.createElement('canvas').getContext('2d') || !HTMLCanvasElement.prototype.toBlob) throw new Error(unavailable)
-  const images = Array.from(target.querySelectorAll('img')).filter(img => img.getBoundingClientRect().width > 0)
+  const images = Array.from(target.querySelectorAll<HTMLImageElement>('[data-export-art]')).filter(img => img.getBoundingClientRect().width > 0)
   const sources = new Map<string, string>()
   try {
     await Promise.all([...new Set(images.map(img => img.currentSrc || img.src))].map(async src => sources.set(src, await inlineImage(src))))
@@ -100,10 +100,8 @@ export async function captureResult(target: HTMLElement): Promise<{ jpeg: Blob; 
         // The clone's iframe may not reserve the platform scrollbar width.
         // Pin only the result width so its wrapping matches the live result.
         result.style.width = `${bounds.width}px`
+        buildExportLayout(result)
         normalizeColors(clone)
-        // Backfaces/transforms are animation machinery, not part of a static pull.
-        result.querySelectorAll<HTMLElement>('.prestige-card__back, .prestige-card__flash').forEach(el => { el.style.display = 'none' })
-        result.querySelectorAll<HTMLElement>('.prestige-card, .prestige-card__inner, .prestige-card__front').forEach(el => { el.style.transform = 'none'; el.style.animation = 'none' })
         await Promise.all(Array.from(result.querySelectorAll('img')).map(async img => {
           const src = sources.get(img.currentSrc || img.src)
           if (src) { img.loading = 'eager'; img.srcset = ''; img.src = src; await img.decode() }

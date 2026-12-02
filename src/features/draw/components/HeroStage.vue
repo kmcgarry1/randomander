@@ -66,7 +66,7 @@ const edhrecLinkText = computed(() => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-4xl px-1 py-3 text-center sm:px-4 sm:py-5">
+  <div data-export-group :data-export-title="eyebrow" class="mx-auto max-w-4xl px-1 py-3 text-center sm:px-4 sm:py-5">
     <p class="m3-label">{{ eyebrow }}</p>
 
     <div v-if="displayCards.length" class="mt-4 sm:mt-6">
