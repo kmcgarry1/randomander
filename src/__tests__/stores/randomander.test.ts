@@ -199,7 +199,8 @@ describe('Randomander record snapshots', () => {
         }),
       ],
     ])
-    const byteLimit = 4_000
+    // Fit durable envelopes plus the additive option; the 5 KB cache must still be evicted.
+    const byteLimit = 4_500
     const storage = {
       get length() {
         return values.size

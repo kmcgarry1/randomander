@@ -140,7 +140,7 @@ describe('draw workflow budget, deadline, and provenance', () => {
     expect(store.errorMessage).toMatch(/draw timed out after 10 seconds/i)
   })
 
-  it('stops a nested pair workflow immediately on an upstream failure', async () => {
+  it('stops a nested pair workflow immediately on an empty pool', async () => {
     const primary = createCard('primary', {
       name: 'Primary Partner',
       oracle_text: 'Partner',
@@ -158,7 +158,7 @@ describe('draw workflow budget, deadline, and provenance', () => {
     await draw
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(store.errorMessage).toMatch(/scryfall upstream failure.*404/i)
+    expect(store.errorMessage).toMatch(/no cards matched the active filters/i)
   })
 
   it.each([

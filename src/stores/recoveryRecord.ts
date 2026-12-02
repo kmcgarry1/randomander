@@ -173,8 +173,15 @@ const decodeChoices = (value: unknown): CommanderChoice[] | null => {
 // Normalize only an absent optional field; malformed supplied values still fail validation.
 const normalizeLegacyOptions = (value: unknown): unknown =>
   isRecord(value) && isRecord(value.options)
-    ? { ...value, options: { ...value.options, excludeUniversesBeyond:
-        value.options.excludeUniversesBeyond === undefined ? false : value.options.excludeUniversesBeyond } }
+    ? {
+        ...value,
+        options: {
+          ...value.options,
+          excludeUniversesBeyond: value.options.excludeUniversesBeyond === undefined
+            ? false
+            : value.options.excludeUniversesBeyond,
+        },
+      }
     : value
 
 const decodePullRecord = (value: unknown): PullRecord | null => {

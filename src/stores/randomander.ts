@@ -545,6 +545,9 @@ export const useRandomanderStore = defineStore('randomander', () => {
     ) {
       chips.push(`Colors: ${colorFilterLabel.value}`)
     }
+    if (mode.value !== 'spark' && options.excludeUniversesBeyond) {
+      chips.push('No Universes Beyond')
+    }
     if (mode.value === 'spark' && options.excludeGameChangers) {
       chips.push('No Game Changers')
     }
@@ -622,8 +625,18 @@ export const useRandomanderStore = defineStore('randomander', () => {
     compiledColorFilter.value.getScryfallClause()
   )
 
+  // Keep the stored preference in Spark, but never constrain its card pool.
+  const universesBeyondClause = (
+    requestMode: Mode,
+    requestOptions: Pick<RequestOptions, 'excludeUniversesBeyond'>
+  ) =>
+    requestMode !== 'spark' && requestOptions.excludeUniversesBeyond
+      ? '-is:universesbeyond'
+      : ''
+  const eligibilityClause = computed(() => universesBeyondClause(mode.value, options))
+
   const commanderQuery = computed(() =>
-    joinQuery('is:commander legal:commander', colorIdentityQuery.value)
+    joinQuery('is:commander legal:commander', colorIdentityQuery.value, eligibilityClause.value)
   )
   const sparkQuery = computed(() =>
     joinQuery('legal:commander', gameChangerFilter.value, colorIdentityQuery.value)
@@ -631,23 +644,25 @@ export const useRandomanderStore = defineStore('randomander', () => {
   const partnerPoolQuery = computed(() =>
     joinQuery(
       'is:commander legal:commander (keyword:partner or keyword:"partner with" or keyword:"friends forever" or keyword:"choose a background" or keyword:"doctor\'s companion")',
-      colorIdentityQuery.value
+      colorIdentityQuery.value,
+      eligibilityClause.value
     )
   )
   const genericPartnerQuery = computed(() =>
-    joinQuery('is:commander legal:commander keyword:partner', colorIdentityQuery.value)
+    joinQuery('is:commander legal:commander keyword:partner', colorIdentityQuery.value, eligibilityClause.value)
   )
   const friendsForeverQuery = computed(() =>
-    joinQuery('is:commander legal:commander keyword:"friends forever"', colorIdentityQuery.value)
+    joinQuery('is:commander legal:commander keyword:"friends forever"', colorIdentityQuery.value, eligibilityClause.value)
   )
   const doctorsQuery = computed(() =>
     joinQuery(
       'is:commander legal:commander type:"Time Lord" type:doctor',
-      colorIdentityQuery.value
+      colorIdentityQuery.value,
+      eligibilityClause.value
     )
   )
   const backgroundQuery = computed(() =>
-    joinQuery('type:background legal:commander', colorIdentityQuery.value)
+    joinQuery('type:background legal:commander', colorIdentityQuery.value, eligibilityClause.value)
   )
   const snapshotOptions = (): RequestOptions =>
     Object.freeze({
@@ -671,6 +686,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
       requestMode,
       requestOptions.colorCount,
       requestOptions.colorCountMode,
+      universesBeyondClause(requestMode, requestOptions),
       requestOptions.excludeGameChangers,
       requestOptions.selectedColors,
       requestOptions.limitByDecks,
@@ -713,6 +729,8 @@ export const useRandomanderStore = defineStore('randomander', () => {
       colorCountMode: requestOptions.colorCountMode,
       selectedColors: requestOptions.selectedColors,
     })
+    const eligibleQuery = (query: string) =>
+      joinQuery(query, universesBeyondClause(requestMode, requestOptions))
     const requestCacheOptions = cacheOptions.value
       ? Object.freeze({ ...cacheOptions.value })
       : undefined
@@ -726,16 +744,16 @@ export const useRandomanderStore = defineStore('randomander', () => {
       pairColorFilter,
       cacheOptions: requestCacheOptions,
       queries: Object.freeze({
-        background: 'type:background legal:commander',
+        background: eligibleQuery('type:background legal:commander'),
         chooseBackgroundCommander:
-          'is:commander legal:commander o:"choose a background"',
-        commander: 'is:commander legal:commander',
-        doctors: 'is:commander legal:commander type:"Time Lord" type:doctor',
+          eligibleQuery('is:commander legal:commander o:"choose a background"'),
+        commander: eligibleQuery('is:commander legal:commander'),
+        doctors: eligibleQuery('is:commander legal:commander type:"Time Lord" type:doctor'),
         friendsForever:
-          'is:commander legal:commander keyword:"friends forever"',
-        genericPartner: 'is:commander legal:commander keyword:partner',
+          eligibleQuery('is:commander legal:commander keyword:"friends forever"'),
+        genericPartner: eligibleQuery('is:commander legal:commander keyword:partner'),
         partnerPool:
-          'is:commander legal:commander (keyword:partner or keyword:"partner with" or keyword:"friends forever" or keyword:"choose a background" or keyword:"doctor\'s companion")',
+          eligibleQuery('is:commander legal:commander (keyword:partner or keyword:"partner with" or keyword:"friends forever" or keyword:"choose a background" or keyword:"doctor\'s companion")'),
         spark: joinQuery(
           'legal:commander',
           requestOptions.excludeGameChangers ? '-is:game-changer' : ''
@@ -987,6 +1005,9 @@ export const useRandomanderStore = defineStore('randomander', () => {
       return `An upstream request timed out. ${error.message}`
     }
     if (isScryfallRequestError(error)) {
+      if (error.cause instanceof AppError && error.cause.metadata.status === 404) {
+        return 'No cards matched the active filters. Adjust Filters or retry with previous filters.'
+      }
       return `Scryfall upstream failure: ${error.message}`
     }
     if (error instanceof HttpError) {
@@ -1518,14 +1539,25 @@ export const useRandomanderStore = defineStore('randomander', () => {
         )
       }
       let usedStaleCache = false
-      const partner = await fetchCardByExactName(
-        partnerName,
-        workflow.signal,
-        config.cacheOptions,
-        () => { usedStaleCache = true },
-        workflow.consumeCalls,
-        workflow.id
-      )
+      // Scryfall classifies printings, not names or oracle identities. A constrained
+      // exact-name query allows Magic equivalents and cannot reuse unrestricted named cache.
+      const exclusion = universesBeyondClause(config.mode, config.options)
+      const escapedName = partnerName.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+      const partner = exclusion
+        ? await fetchRandomCard(
+            joinQuery(`!"${escapedName}"`, 'legal:commander', exclusion),
+            workflow.signal,
+            workflow.consumeCalls,
+            workflow.id
+          )
+        : await fetchCardByExactName(
+            partnerName,
+            workflow.signal,
+            config.cacheOptions,
+            () => { usedStaleCache = true },
+            workflow.consumeCalls,
+            workflow.id
+          )
       if (!(await passesDeckLimit(partner, workflow))) {
         throw new CandidateMismatchError(
           'That named partner does not meet the active deck limit.'
@@ -2550,6 +2582,7 @@ export const useRandomanderStore = defineStore('randomander', () => {
       () => mode.value,
       () => options.colorCount,
       () => options.colorCountMode,
+      () => universesBeyondClause(mode.value, options),
       () => options.excludeGameChangers,
       () => options.selectedColors,
       () => options.limitByDecks,
