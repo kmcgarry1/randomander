@@ -655,7 +655,7 @@ const handleErrorDismiss = async () => {
               </button>
             </div>
             <label class="mt-3 flex min-w-0 items-center justify-between gap-3">
-              <span class="min-w-0 break-words text-sm font-semibold">Exclude Universes Beyond</span>
+              <span class="min-w-0 break-words text-sm font-semibold text-[var(--md-sys-color-on-surface)]">Exclude Universes Beyond</span>
               <input
                 v-model="options.excludeUniversesBeyond"
                 type="checkbox"
