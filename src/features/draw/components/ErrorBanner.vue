@@ -17,12 +17,14 @@ interface Props {
   isRecovering?: boolean;
   successMessage?: string;
   canReplayOperation?: boolean;
+  replayUsesPreviousFilters?: boolean;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   isRecovering: false,
   successMessage: "",
   canReplayOperation: true,
+  replayUsesPreviousFilters: false,
 });
 
 const emit = defineEmits<{
@@ -31,12 +33,27 @@ const emit = defineEmits<{
 }>();
 
 const isVisible = computed(() => !!props.error || !!props.successMessage);
-const errorMessage = computed(() =>
-  props.error ? getErrorMessage(props.error) : null,
-);
+const errorMessage = computed(() => {
+  if (!props.error) return null;
+  const message = getErrorMessage(props.error);
+  if (props.replayUsesPreviousFilters && props.error.code === "http-error" && props.error.metadata.status === 404) {
+    return {
+      ...message,
+      title: "No matching cards",
+      description: "No cards matched the active filters.",
+      userHint: "Adjust Filters or retry with previous filters. Your filters have not been relaxed.",
+    };
+  }
+  return message;
+});
 const recoveryActions = computed(() =>
   props.error
-    ? getApplicableRecoveryActions(props.error, props.canReplayOperation)
+    ? getApplicableRecoveryActions(props.error, props.canReplayOperation).map(action => {
+        if (!props.replayUsesPreviousFilters) return action;
+        if (action.hint === "retry") return { ...action, label: "Retry with previous filters" };
+        if (action.hint === "clear-cache-retry") return { ...action, label: "Clear Cache & Retry with previous filters" };
+        return action;
+      })
     : [],
 );
 
@@ -77,6 +94,9 @@ const handleDismiss = () => {
           <p class="mt-2 text-base leading-6 text-[var(--md-sys-color-on-error-container)] ">
             {{ errorMessage.userHint }}
           </p>
+          <p v-if="replayUsesPreviousFilters && recoveryActions.some(action => action.hint === 'retry' || action.hint === 'clear-cache-retry')" id="previous-filters-help" class="mt-2 text-base leading-6">
+            Restores the filters used for the failed draw. Randomize uses the filters currently shown.
+          </p>
           <!-- Recovery Actions -->
           <div
             v-if="recoveryActions.length > 0"
@@ -88,6 +108,7 @@ const handleDismiss = () => {
               type="button"
               :disabled="isRecovering"
               :title="action.description"
+              :aria-describedby="replayUsesPreviousFilters && (action.hint === 'retry' || action.hint === 'clear-cache-retry') ? 'previous-filters-help' : undefined"
               class="m3-button m3-button--filled text-sm sm:text-sm"
               @click="handleRecoveryAction(action.hint)"
             >

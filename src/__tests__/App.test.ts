@@ -946,7 +946,7 @@ describe('Randomander', () => {
     expect(
       await screen.findByRole('heading', { name: 'Storage recovery stopped' })
     ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^retry$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^retry with previous filters$/i })).not.toBeInTheDocument()
 
     vi.stubGlobal('localStorage', {
       removeItem: () => {
@@ -971,7 +971,7 @@ describe('Randomander', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /^randomize$/i }))
 
-    const retryButton = await screen.findByRole('button', { name: /^retry$/i })
+    const retryButton = await screen.findByRole('button', { name: /^retry with previous filters$/i })
     await user.click(retryButton)
 
     expect(
@@ -991,7 +991,7 @@ describe('Randomander', () => {
     await user.click(screen.getByRole('button', { name: /^randomize$/i }))
     await screen.findByRole('heading', { name: 'Server Error' })
 
-    await user.click(screen.getByRole('button', { name: /^retry$/i }))
+    await user.click(screen.getByRole('button', { name: /^retry with previous filters$/i }))
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(6))
     expect(screen.getByRole('heading', { name: 'Server Error' })).toBeInTheDocument()

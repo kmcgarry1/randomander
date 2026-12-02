@@ -62,6 +62,7 @@ export const DEFAULT_OPTIONS: Readonly<OptionsState> = Object.freeze({
   limitByDecks: false,
   maxDecks: 1_000,
   twoChoices: false,
+  excludeUniversesBeyond: false,
   excludeGameChangers: false,
   useRankCutoff: false,
   colorCountMode: 'up-to',
@@ -428,6 +429,7 @@ const projectPersistedOptions = (options: OptionsState): OptionsState => ({
   limitByDecks: options.limitByDecks,
   maxDecks: options.maxDecks,
   twoChoices: options.twoChoices,
+  excludeUniversesBeyond: options.excludeUniversesBeyond,
   excludeGameChangers: options.excludeGameChangers,
   useRankCutoff: options.useRankCutoff,
   colorCountMode: options.colorCountMode,
@@ -635,6 +637,11 @@ export const decodePersistedState = (
         MAX_DECK_LIMIT
       ),
       twoChoices: booleanValue(raw.twoChoices, DEFAULT_OPTIONS.twoChoices),
+      // Optional in supported older envelopes and collection snapshots; no version bump.
+      excludeUniversesBeyond: booleanValue(
+        raw.excludeUniversesBeyond,
+        DEFAULT_OPTIONS.excludeUniversesBeyond
+      ),
       excludeGameChangers: booleanValue(
         raw.excludeGameChangers,
         DEFAULT_OPTIONS.excludeGameChangers

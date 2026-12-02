@@ -145,6 +145,7 @@ const filterChips = computed(() => {
   if (mode.value === "spark" && options.value.excludeGameChangers) {
     chips.push("No Game Changers");
   }
+  if (mode.value !== "spark" && options.value.excludeUniversesBeyond) chips.push("No Universes Beyond");
   return chips;
 });
 
@@ -545,6 +546,7 @@ const handleErrorDismiss = async () => {
       :is-recovering="isRecoveringFromError"
       :success-message="recoverySuccessMessage"
       :can-replay-operation="lastRecoveryOperation !== null"
+      :replay-uses-previous-filters="lastRecoveryOperation !== null && lastRecoveryOperation.kind !== 'storage'"
       @recovery-action="handleErrorRecoveryAction"
       @dismiss="handleErrorDismiss"
     />
@@ -652,6 +654,20 @@ const handleErrorDismiss = async () => {
                 Filters <span v-if="activeFilterCount">({{ activeFilterCount }})</span>
               </button>
             </div>
+            <label class="mt-3 flex min-w-0 items-center justify-between gap-3">
+              <span class="min-w-0 break-words text-sm font-semibold text-[var(--md-sys-color-on-surface)]">Exclude Universes Beyond</span>
+              <input
+                v-model="options.excludeUniversesBeyond"
+                type="checkbox"
+                role="switch"
+                class="m3-switch shrink-0"
+                :disabled="mode === 'spark'"
+                aria-describedby="universes-beyond-help"
+              />
+            </label>
+            <p id="universes-beyond-help" class="mt-2 text-sm leading-5 text-[var(--md-sys-color-on-surface-variant)]">
+              {{ mode === "spark" ? "Applies to Commander and Partner" : "Magic-themed equivalents remain eligible." }}
+            </p>
             <div v-if="filterChips.length" class="mt-3 flex flex-wrap gap-2">
               <span v-for="chip in filterChips" :key="chip" class="m3-chip">
                 {{ chip }}
