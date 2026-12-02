@@ -25,10 +25,20 @@
 
 ## 4. Integration verification
 
-- [ ] 4.1 Run `npm run test` and `npm run typecheck:test`; verify all existing suites and new preference, named-partner, recovery, cancellation, and UI tests pass.
-- [ ] 4.2 Run `npm run dev` with the focused mocked browser test across the project's applicable browser projects, then `npm run build`; verify no filter bypass, unchanged Spark behavior, and passing production policy/bundle checks, recording results for review.
+- [x] 4.1 Run `npm run test` and `npm run typecheck:test`; verify all existing suites and new preference, named-partner, recovery, cancellation, and UI tests pass.
+- [x] 4.2 Run `npm run dev` with the focused mocked browser test across the project's applicable browser projects, then `npm run build`; verify no filter bypass, unchanged Spark behavior, and passing production policy/bundle checks, recording results for review.
 
 ## Workflow follow-up
 
 - Keep implementation commits local and scoped; do not push or open a PR without an explicit request.
 - Review the finished implementation before requesting archive.
+
+## Verification ? 2026-12-02
+
+- `npm run test`: 59 suites passed; 719 tests passed, 4 existing skips.
+- `npm run typecheck:test`: passed.
+- `npm run test:e2e -- e2e/universes-beyond.spec.ts --workers=2`: all 7 applicable desktop, mobile, and 320px responsive projects passed. Playwright started `npm run dev`; upstream requests were mocked.
+- `npm run build`: passed Vue type checking, Vite, production policy, and unchanged bundle budgets. Application gzip: 98.41 KiB; largest chunk: 83.67 KiB; CSS: 10.67 KiB.
+- `openspec validate exclude-universes-beyond --strict`: passed.
+- Initial tests demonstrated missing persistence, constrained queries, cancellation, visible control, retry wording, and empty-pool feedback before their implementation. Browser locator corrections use existing accessible mode names. Storage quota fixture now accommodates the additive persisted option while still requiring eviction of its 5 KB cache.
+- Implementation commits remain local on `ai/propose-exclude-universes-beyond`; no push, PR, spec synchronization, or archive performed.
