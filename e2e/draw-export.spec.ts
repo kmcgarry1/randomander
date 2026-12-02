@@ -246,3 +246,71 @@ test('[task 1.4] floating elements stay within viewport at all responsive widths
     expect(shareBox!.height).toBeGreaterThan(0)
   }
 })
+
+test('[task 6.3 & 6.4] manual e2e: complete commander and choice flows with export', async ({ page }, testInfo) => {
+  test.setTimeout(60_000)
+  await installMockedUpstream(page, [cardResponse(createCard('Manual E2E Commander', { color_identity: ['U', 'B'] }))])
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  
+  // Task 6.3: Commander flow - Randomize, skip reveal, export
+  await page.getByRole('button', { name: 'Randomize', exact: true }).click()
+  const skipBtn = page.getByRole('button', { name: 'Skip reveal' })
+  await expect(skipBtn).toBeVisible()
+  
+  // Verify Share button not visible during reveal
+  const shareNotYetVisible = page.getByRole('button', { name: 'Share results' }).count()
+  expect(await shareNotYetVisible).toBe(0)
+  
+  // Skip reveal and verify Share button appears
+  await skipBtn.click()
+  const shareButton = page.getByRole('button', { name: 'Share results' })
+  await expect(shareButton).toBeVisible()
+  
+  // Export commander: open menu, capture, download
+  await shareButton.click()
+  const preview = page.getByRole('img', { name: 'Preview of your draw results' })
+  await expect(preview).toBeVisible({ timeout: 15000 })
+  const downloadEvent = page.waitForEvent('download')
+  await page.getByRole('menuitem', { name: 'Download' }).click()
+  const download = await downloadEvent
+  expect(download.suggestedFilename()).toMatch(/^randomander-commander-.*\.jpg$/)
+  const path = testInfo.outputPath('manual-6-3-commander.jpg')
+  await download.saveAs(path)
+  await testInfo.attach('commander download (task 6.3)', { path, contentType: 'image/jpeg' })
+  
+  // Verify download feedback toast
+  await expect(page.getByRole('status', { name: 'Notifications' })).toContainText('Download started')
+  
+  // Task 6.4: Choice mode flow
+  await page.keyboard.press('Escape')
+  
+  // Set up choice mode with 4 options
+  const choices = Array.from({ length: 4 }, (_, i) => ({ id: `choice-${i}`, cards: [createCard(`Choice ${i + 1}`, { color_identity: ['R', 'G'] })] }))
+  await page.evaluate(async choices => {
+    const path = '/src/stores/randomander.ts'
+    const { useRandomanderStore } = await import(/* @vite-ignore */ path)
+    const store = useRandomanderStore()
+    store.display.enablePrestigeReveal = false
+    store.options.twoChoices = true
+    store.choices = choices
+  }, choices)
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  
+  // Verify all 4 choice options render
+  await expect(page.locator('[data-export-result] article')).toHaveCount(4)
+  
+  // Export choices: open menu, verify preview, download
+  await page.getByRole('button', { name: 'Share results' }).click()
+  await expect(page.getByRole('img', { name: 'Preview of your draw results' })).toBeVisible({ timeout: 15000 })
+  const choicesDownloadEvent = page.waitForEvent('download')
+  await page.getByRole('menuitem', { name: 'Download' }).click()
+  const choicesDownload = await choicesDownloadEvent
+  expect(choicesDownload.suggestedFilename()).toMatch(/^randomander-choices-.*\.jpg$/)
+  const choicesPath = testInfo.outputPath('manual-6-4-choices.jpg')
+  await choicesDownload.saveAs(choicesPath)
+  await testInfo.attach('choice grid export (task 6.4)', { path: choicesPath, contentType: 'image/jpeg' })
+  
+  // Verify success feedback
+  await expect(page.getByRole('status', { name: 'Notifications' })).toContainText('Download started')
+})
