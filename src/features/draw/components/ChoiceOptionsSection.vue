@@ -80,7 +80,7 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
 </script>
 
 <template>
-  <section class="px-1 py-3 sm:px-3 sm:py-5">
+  <section :data-export-title="sectionLabel" class="px-1 py-3 sm:px-3 sm:py-5">
     <header class="mx-auto max-w-2xl text-center">
       <p class="m3-label">Choice mode</p>
       <h2
@@ -96,6 +96,8 @@ const getChoicePairUrl = (choice: CommanderChoice) =>
       <article
         v-for="(choice, choiceIndex) in choices"
         :key="choice.id"
+        data-export-group
+        :data-export-label="`Option ${choiceIndex + 1}`"
         class="lg:row-span-5 lg:grid lg:grid-rows-subgrid min-w-0 rounded-[var(--md-sys-shape-corner-large)] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] p-3 sm:p-4"
       >
         <!-- Band 1: Heading with option label and partner action -->

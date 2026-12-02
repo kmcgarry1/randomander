@@ -12,20 +12,20 @@
 - [x] 2.1 Install html2canvas and verify npm install succeeds
 - [x] 2.2 Create ShareResultsButton.vue component with floating positioning (center-bottom anchor); verify component renders with correct z-order (above toast, below any dropdown menus)
 - [x] 2.3 Add v-if="revealComplete" guard to show button only after reveal animation finishes; verify button is hidden during reveal and appears immediately after skip/completion
-- [ ] 2.4 Implement html2canvas capture of a clean cloned artwork layout; verify full card images without controls, links, separate color identity, card text, prices, or repeated metadata, while preserving the live Draw view.
+- [x] 2.4 Implement html2canvas capture of a clean cloned artwork layout; verify full card images without controls, links, separate color identity, card text, prices, or repeated metadata, while preserving the live Draw view.
 - [x] 2.5 Add download functionality with descriptive filename (e.g., "randomander-commander-{date}.jpg"); verify file downloads correctly as JPEG at 85% quality
 - [x] 2.6 Add PNG clipboard export using Clipboard API; verify image copies to clipboard and can be pasted into messaging or image editor apps
 - [x] 2.7 Add "Copied to clipboard" and download success toasts using useToast composable; verify confirmation feedback appears for each action
 - [x] 2.8 Add error handling and informative toast if canvas/clipboard APIs unavailable; test on unsupported browsers and verify error message explains limitation
-- [ ] 2.9 Test commander, partner, and Spark exports; visually verify clean artwork grouping, uncropped images, and retained theme badges.
+- [x] 2.9 Test commander, partner, and Spark exports; visually verify clean artwork grouping, uncropped images, and retained theme badges.
 
 ## 3. Share Results Button (Export Feature) - Choice Mode
 
 - [x] 3.1 Extend ShareResultsButton to support choice mode; show button when ChoiceOptionsSection is visible (after choices load)
-- [ ] 3.2 Capture all choice artwork in clean responsive groups with option labels and themes; exclude application controls and redundant metadata.
-- [ ] 3.3 Verify JPEG width follows the current result width and height follows cleaned content; verify mobile and desktop grouping.
-- [ ] 3.4 Test 1440px export of four choice options; verify the clean two-column composition retains all artwork.
-- [ ] 3.5 Test 390px export of four choice options; verify a clean single-column composition without overflow.
+- [x] 3.2 Capture all choice artwork in clean responsive groups with option labels and themes; exclude application controls and redundant metadata.
+- [x] 3.3 Verify JPEG width follows the current result width and height follows cleaned content; verify mobile and desktop grouping.
+- [x] 3.4 Test 1440px export of four choice options; verify the clean two-column composition retains all artwork.
+- [x] 3.5 Test 390px export of four choice options; verify a clean single-column composition without overflow.
 - [x] 3.6 Verify success/error toasts display for choice mode exports (same as single mode)
 
 ## 4. Tag/Theme Prominence
@@ -45,16 +45,16 @@
 ## 6. Integration & Testing
 
 - [x] 6.1 Run npm run test; verify all existing tests pass and add unit tests for ShareResultsButton and useToast composable
-- [ ] 6.2 Test clean export composition, single/multiple cards, themes present/absent, selected card faces, copy success/failure, and unsupported browsers.
+- [x] 6.2 Test clean export composition, single/multiple cards, themes present/absent, selected card faces, copy success/failure, and unsupported browsers.
 - [ ] 6.3 Manual e2e test: draw commander â†’ skip reveal (button appears) â†’ export â†’ download/copy (toast confirms); verify smooth flow with no layout shifts
 - [ ] 6.4 Manual e2e test: enter choice mode â†’ see choice options â†’ export all options â†’ verify responsive grid captures correctly
-- [ ] 6.5 Test responsive layouts at all breakpoints (320px, 390px, 768px, 1440px); verify exports and floating elements work correctly at each size
+- [x] 6.5 Test responsive layouts at all breakpoints (320px, 390px, 768px, 1440px); verify exports and floating elements work correctly at each size
 - [x] 6.6 Run npm run build; verify production build succeeds with no warnings
 
 ## 7. Polish & Documentation
 
-- [ ] 7.1 Document clean clone construction, artwork targeting, and responsive capture sizing.
-- [ ] 7.2 Update sharing documentation to describe the clean artwork composition and retained preview/copy/download behavior.
+- [x] 7.1 Document clean clone construction, artwork targeting, and responsive capture sizing.
+- [x] 7.2 Update sharing documentation to describe the clean artwork composition and retained preview/copy/download behavior.
 - [x] 7.3 Review all error messages and button labels for clarity and tone; ensure they match existing randomander voice
 - [ ] 7.4 Test on actual mobile device (iPhone, Android) to verify floating button positioning with notches and gesture areas
 
@@ -77,3 +77,12 @@
 - Pending: agree on the export layout refinement, complete visual/manual acceptance of commander and choice flows, and verify physical iPhone/Android notches and gesture areas. Automated browser checks do not substitute for physical-device testing. Remaining layout-related tasks stay open for the revised design and its verification.
 
 The user approved the clean export refinement on 2026-12-02. Affected capture/layout tasks above are reopened; earlier verification describes the superseded full-panel capture.
+
+## Clean export verification ? 2026-12-02
+
+- Implemented the approved artwork-only composition in the capture clone. All card artwork, selected faces, option labels, and theme badges remain; controls, links, separate type/color metadata, prices, and repeated card names are omitted. The live Draw view is unchanged.
+- 730 unit tests passed, 4 existing skips, across 60 suites; `npm run typecheck:test` passed.
+- All 19 `e2e/draw-export.spec.ts` checks passed, including real Chromium PNG clipboard readback and JPEG downloads. Responsive Chromium/WebKit exercised all four requested widths.
+- Visually inspected actual generated commander, partner, Spark, desktop comparison, and mobile comparison JPEGs. Card artwork is uncropped, theme labels wrap, and desktop/mobile grouping is preserved. Deterministic fixtures use labeled artwork placeholders.
+- `npm run build` passed production policy and unchanged bundle caps: application 98.47 KiB gzip, export chunk 46.92 KiB, largest application chunk 83.74 KiB, CSS 10.68 KiB.
+- Tasks 1.4, 6.3, 6.4, and 7.4 remain open for full manual content-obstruction/end-to-end acceptance and physical-device verification. Automated bounds, focus, hit-target, clipboard, and stability checks passed but do not constitute those manual/device checks. Steps are documented in `docs/draw-results-export.md`.

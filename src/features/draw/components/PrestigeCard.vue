@@ -122,6 +122,7 @@ watch(
           :aria-hidden="revealing || concealed ? 'true' : undefined"
         >
           <img
+            data-export-art
             :src="activeFace?.imageUrl"
             :alt="revealing || concealed ? '' : activeImageAlt"
             class="prestige-card__image object-contain"
