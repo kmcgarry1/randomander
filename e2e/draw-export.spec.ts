@@ -226,3 +226,23 @@ test('[responsive evidence] exports every choice at current viewport width', asy
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
 })
+
+test('[task 1.4] floating elements stay within viewport at all responsive widths', async ({ page }) => {
+  await installMockedUpstream(page, [cardResponse(createCard('Floating Test Commander'))])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Randomize', exact: true }).click()
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    const shareButton = page.getByRole('button', { name: 'Share results' })
+    await expect(shareButton).toBeVisible()
+    const shareBox = await shareButton.boundingBox()
+    expect(shareBox!.x).toBeGreaterThanOrEqual(0)
+    expect(shareBox!.y).toBeGreaterThanOrEqual(0)
+    expect(shareBox!.x + shareBox!.width).toBeLessThanOrEqual(width)
+    expect(shareBox!.y + shareBox!.height).toBeLessThanOrEqual(900)
+    expect(shareBox!.width).toBeGreaterThan(0)
+    expect(shareBox!.height).toBeGreaterThan(0)
+  }
+})
