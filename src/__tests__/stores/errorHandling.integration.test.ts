@@ -196,7 +196,7 @@ describe('error handling integration', () => {
     await vi.waitFor(() => expect(restoredStore.recoveryReady).toBe(true))
     expect(await screen.findByRole('heading', { name: 'Server Error' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /^retry$/i }))
+    await user.click(screen.getByRole('button', { name: /^retry with previous filters$/i }))
 
     expect(await screen.findByText(/previous operation recovered successfully/i)).toBeInTheDocument()
     expect(database.records.has(RECOVERY_RECORD_KEY)).toBe(false)
@@ -236,7 +236,7 @@ describe('error handling integration', () => {
     expect(
       await screen.findByRole('heading', { name: 'Storage recovery stopped' })
     ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^retry$/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^retry with previous filters$/i })).not.toBeInTheDocument()
   })
 
   it('maps workflow failure classes to actionable user-facing messages', async () => {

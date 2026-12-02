@@ -1,0 +1,47 @@
+import { expect, test, type Page } from '@playwright/test'
+import { cardResponse, createCard, installMockedUpstream } from './fixtures/upstream'
+
+const exercisePreference = async (page: Page) => {
+  const upstream = await installMockedUpstream(page, [cardResponse(createCard('Magic-themed commander'))])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const control = page.getByRole('switch', { name: 'Exclude Universes Beyond' })
+  await expect(control).toBeVisible()
+  await expect(control).not.toBeChecked()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await control.focus()
+  await expect(control).toBeFocused()
+  expect(await control.evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe('none')
+  await page.keyboard.press('Space')
+  await expect(control).toBeChecked()
+  await expect(page.getByText('No Universes Beyond', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Filters', exact: true })).toContainText('(1)')
+  await page.getByRole('button', { name: 'Randomize', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Save pull', exact: true })).toBeEnabled()
+  expect(upstream.scryfallRequests).toHaveLength(1)
+  expect(new URL(upstream.scryfallRequests[0]!).searchParams.get('q')).toContain('-is:universesbeyond')
+  await expect(control).toBeVisible()
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some(key => key.includes('preferences') && localStorage.getItem(key)?.includes('"excludeUniversesBeyond":true')))).toBe(true)
+  await page.reload()
+  await expect(control).toBeChecked()
+  const changeMode = page.getByRole('button', { name: 'Change mode', exact: true })
+  if (await changeMode.isVisible()) await changeMode.click()
+  await page.getByRole('button', { name: '3-card spark', exact: true }).click()
+  await expect(control).toBeDisabled()
+  await expect(control).toBeChecked()
+  await expect(control).toHaveAccessibleDescription('Applies to Commander and Partner')
+  await expect(page.getByText('No Universes Beyond', { exact: true })).toHaveCount(0)
+  for (const mode of ['Partner pair', 'Commander']) {
+    if (await changeMode.isVisible()) await changeMode.click()
+    await page.getByRole('button', { name: mode, exact: true }).click()
+    await expect(control).toBeEnabled()
+    await expect(control).toBeChecked()
+  }
+  await expect(page.getByText('Magic-themed equivalents remain eligible.', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  expect(upstream.unexpectedExternalRequests).toEqual([])
+  expect(upstream.remainingScryfallResponses()).toBe(0)
+}
+
+test('visible exclusion persists and stays inactive in Spark', async ({ page }) => exercisePreference(page))
+test('[responsive evidence] exclusion wraps and supports keyboard at 320px', async ({ page }) => exercisePreference(page))
