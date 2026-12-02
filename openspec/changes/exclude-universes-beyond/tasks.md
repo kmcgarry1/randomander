@@ -17,10 +17,11 @@
 
 ## 3. Filter controls and user feedback
 
-- [ ] 3.1 Add failing component tests for the labeled switch, helper text, immediate changes, Done behavior, chip/count updates in both summaries, and mode transitions retaining the preference; verify Spark exposes neither the control nor an active exclusion chip.
-- [ ] 3.2 Implement the switch in OptionsModal and the effective chip in DrawView/store summaries using existing Pinia and Tailwind patterns; verify task 3.1 tests pass and keyboard focus remains within the existing modal workflow.
-- [ ] 3.3 Add a deterministic mocked browser flow covering enable, constrained request, reload, Spark transition, and return to Commander/Partner; verify readable wrapping and keyboard operation at 320px and desktop width without sleeps or live upstream requests.
-- [ ] 3.4 Review empty-pool feedback and add concise user documentation explaining the default, Magic-themed equivalents, Spark scope, and unchanged collections; verify a mocked no-match response keeps exclusion enabled and presents the existing filter-adjustment or retry path.
+- [ ] 3.1 Add failing component tests for the switch beside Filters with the panel closed and mode controls collapsed, including empty/result states, helper text, immediate changes, and both summary projections; verify Spark keeps the switch visible, disabled, and checked according to the stored preference, with its explanation and no active exclusion chip.
+- [ ] 3.2 Implement the always-exposed switch in DrawView and the effective chip in DrawView/store summaries using existing Pinia and Tailwind patterns, without a duplicate switch in OptionsModal; verify task 3.1 tests pass, Commander/Partner keyboard operation works, and existing modal behavior is preserved.
+- [ ] 3.3 Add a deterministic mocked browser flow covering direct enable without opening Filters, constrained request, reload, disabled Spark state, and re-enabled Commander/Partner state; verify readable wrapping and keyboard operation at 320px and desktop width without sleeps or live upstream requests.
+- [ ] 3.4 Add failing recovery presentation and workflow tests for a failed draw with exclusion off followed by enabling it: verify Retry with previous filters restores off while Randomize uses on; cover partner replay and ensure unrelated storage-retry labels remain unchanged. Implement the operation-aware label/explanation and verify these tests pass, retaining cache-clearing meaning on combined recovery actions.
+- [ ] 3.5 Review empty-pool feedback and add concise user documentation explaining the visible toggle, default, Magic-themed equivalents, disabled Spark state, captured-filter retry versus current-filter Randomize, and unchanged collections; verify a mocked no-match response keeps exclusion enabled and presents the existing filter-adjustment or clearly labeled retry path.
 
 ## 4. Integration verification
 

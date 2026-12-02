@@ -61,9 +61,18 @@ Changing the effective preference SHALL invalidate the current draw and cancel a
 - **AND** the next draw uses the new preference
 
 #### Scenario: Explicit recovery replay
-- **WHEN** a user retries a saved recoverable operation
+- **WHEN** a user activates Retry with previous filters for a saved recoverable draw or partner operation
 - **THEN** the operation's captured exclusion preference is restored with its other inputs and used for the replay
 - **AND** the visible filter state reflects those restored inputs
+
+#### Scenario: Retry restores exclusion off after it was enabled
+- **WHEN** a draw failed with exclusion off, the user enables exclusion, and then activates Retry with previous filters
+- **THEN** replay restores exclusion off and uses the failed operation's captured filters
+- **AND** the visible switch and active-filter summary reflect exclusion off
+
+#### Scenario: Fresh draw uses the current preference
+- **WHEN** a draw failed with exclusion off, the user enables exclusion, and then activates Randomize
+- **THEN** the new draw uses exclusion on and the currently displayed filters instead of the failed operation's snapshot
 
 ### Requirement: Preservation of existing collections
 Enabling exclusion SHALL NOT delete History or Saved entries or rewrite them to remove crossover cards.

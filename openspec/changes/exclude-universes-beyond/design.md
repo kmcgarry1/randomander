@@ -46,11 +46,23 @@ Preserve the stored flag when entering Spark; derive effectiveness from mode. Th
 
 Alternatives rejected: resetting the preference on mode change surprises returning users; reading live options during requests permits mixed-policy results; a new storage version is unnecessary for an optional field with a compatible default.
 
-### 4. Extend the existing Filters UI
+### 4. Expose the preference directly in Draw
 
-Use an existing accessible switch labeled **Exclude Universes Beyond**, with helper text: **Applies to commander and partner selections. Magic-themed equivalents are still included.** Show it only in Commander/Partner Filters. Add **No Universes Beyond** to DrawView's filter chips/count and the store summary only while effective. Preserve immediate application, Done behavior, existing modal focus management, and Tailwind styling.
+Place one accessible switch labeled **Exclude Universes Beyond** beside Draw's existing Filters control, outside the panel and collapsed mode controls. Use the existing switch styling and Pinia preference binding; do not duplicate the switch inside OptionsModal. Helper text explains that Magic-themed equivalents remain eligible. The switch is always exposed in Draw, including the empty and result states; this means normal page content, not a new floating or sticky control.
+
+In Spark, retain the checked state but disable the switch and associate the visible explanation **Applies to Commander and Partner** with it. Returning to Commander/Partner restores operability without resetting the preference. Add **No Universes Beyond** to DrawView's filter chips/count and the store summary only while effective. Preserve immediate application and existing modal behavior for the other filters. Allow the label and explanation to wrap at 320px.
+
+This placement was confirmed during exploration on 2026-12-02. Hiding the preference in Filters or removing it in Spark would make it harder to discover and obscure whether the stored choice was retained.
 
 Use the existing no-matching-cards feedback path for an empty constrained pool; the message must refer to active filters and retain the user's choice. Do not introduce a separate settings screen or new confirmation dialog.
+
+### 5. Make captured-filter retry explicit
+
+Keep the existing recovery contract: retry restores the failed operation's captured mode/options. Label the draw/partner replay action **Retry with previous filters**, with an associated explanation such as **Restores the filters used for the failed draw. Randomize uses the filters currently shown.** Apply this distinction in the recovery presentation using the operation kind; do not globally rename storage retries in the shared error-message mapping.
+
+For example, a failed draw captured with exclusion off can restore off after the user turns it on. The switch and summaries must visibly reflect the restored inputs. In contrast, Randomize after that same failure must use the current on value. Test both branches, including named/choice partner replay. Existing cache-clearing recovery actions must retain their cache-clearing meaning and explain previous-filter replay if they also replay an operation.
+
+The user confirmed this distinction on 2026-12-02. Reinterpreting Retry as a new request with current filters would break the established captured-input semantics, particularly for follow-up partner requests. No additional confirmation dialog is needed.
 
 ## Risks / Trade-offs
 
@@ -64,5 +76,5 @@ Use the existing no-matching-cards feedback path for an empty constrained pool; 
 
 1. Add tests first, then the optional field and compatible decoding across preferences, collections, and recovery records.
 2. Wire effective query construction, the constrained named-partner lookup, workflow signatures, and cancellation.
-3. Add the switch and both summary projections; run focused tests, the mocked UI flow, test type checking, and the production build.
+3. Add the always-exposed Draw switch, both summary projections, and explicit previous-filter recovery wording; run focused tests, the mocked UI flow, test type checking, and the production build.
 4. Roll back by reverting the scoped implementation commits. Older code ignores the extra persisted option; the current storage envelope and collection data remain compatible. Disabling the switch restores the unrestricted pool without any data migration.
