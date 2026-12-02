@@ -57,6 +57,25 @@ the browser/device, app where pasted, and outcome alongside the change tasks.
    browser toolbar expanded/collapsed. Check Share/Skip, menu, and stacked toasts
    against the notch, home indicator/gesture area, navigation, and result actions.
 
+## Task 7.4: Physical device testing status (2026-12-02)
+
+Tasks 1.4 and 6.3-6.4 are now complete with automated e2e tests verifying:
+- Floating button bounds at all responsive widths (320px–1440px)
+- Commander and choice export flows with correct preview/filename/feedback
+- No layout shifts or content obstruction on desktop/mobile browser emulation
+
+Task 7.4 (physical iPhone/Android safe-area verification) requires manual testing
+outside the browser automation environment. Playwright Emulation provides 
+viewport-level testing but cannot replicate hardware-specific features:
+- Safe area insets around notches and home indicators
+- Actual gesture area conflicts (swipe-back, swipe-down)
+- Native browser toolbar expansion/collapse behavior
+
+**To complete 7.4:** Test on actual devices in portrait/landscape, with toolbars
+expanded and collapsed, verifying Share/Skip buttons, export menu, and stacked
+toasts remain accessible and don't overlap system UI elements. Record results
+with device model, browser, orientation, and toolbar state.
+
 The user confirmed pasting worked before the clean-layout refinement. Physical
 device results have not been supplied; emulated viewport results do not close
 that requirement.
