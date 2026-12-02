@@ -59,5 +59,5 @@ The share button SHALL be hidden during the reveal animation and appear only aft
 #### Scenario: Export in choice mode
 - **WHEN** a user is viewing choice options (after they load)
 - **THEN** a floating share button is visible at center-bottom
-- **AND** the export captures all choice cards in a responsive grid layout matching current viewport
-- **AND** desktop exports and mobile exports differ in grid layout (responsive WYSIWYG)
+- **AND** the export captures all choice artwork in a clean responsive grid using the current result width
+- **AND** desktop exports and mobile exports adapt their artwork grouping to the available width

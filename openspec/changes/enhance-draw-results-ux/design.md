@@ -69,19 +69,19 @@ boundary; see `docs/testing.md` for measurements and review rationale.
 **Choice**: Floating center-bottom UI for both share button and toast; hide share during reveal
 
 ### 3. Choice Mode Export Support
-**Decision**: Support exporting all choice options as a responsive grid in choice mode. Share button floats at center-bottom, same as HeroStage. Export captures the full `ChoiceOptionsSection` layout, responsive to current viewport.
+**Decision**: Support exporting all choice options as a responsive grid in choice mode. Share button floats at center-bottom, same as HeroStage. Export derives a clean artwork layout from the completed choices, retaining all options and their themes. It does not capture the full application panel.
 
 **Rationale**:
 - Use case: "Here are my options, what do you think?" is a natural sharing scenario
 - Floating button keeps it accessible but doesn't interfere with choice card layout
-- Responsive export means what user sees is what gets shared (WYSIWYG)
+- Responsive export retains the result order and adapts artwork grouping to the current viewport
 - Two-column desktop → single-column mobile automatically
 
 **Alternatives**:
 - Export individual choice cards: more granular sharing, but adds complexity (multiple buttons)
 - Hide share in choice mode: simpler, but loses valuable sharing use case
 
-**Choice**: Export all choices, responsive layout, floating center-bottom button
+**Choice**: Export all choices as artwork groups, responsive layout, floating center-bottom button
 
 ### 4. Export Fallback and Error Handling
 **Decision**: Gracefully degrade if canvas/clipboard APIs unavailable. Show informative toast on failure.
@@ -97,11 +97,11 @@ boundary; see `docs/testing.md` for measurements and review rationale.
 **Choice**: Show button, explain unavailability on click
 
 ### 5. Export Format and Quality
-**Decision**: Download as JPEG at 85% quality and copy as PNG for browser clipboard compatibility. Use responsive layout matching current viewport width (what user sees = what gets shared).
+**Decision**: Download as JPEG at 85% quality and copy as PNG for browser clipboard compatibility. Use the current result width with responsive artwork grouping; the cleaned content determines image height.
 
 **Rationale**:
 - JPEG 85% is visually lossless to eye, significantly smaller files than PNG
-- Responsive layout is WYSIWYG: user sees the actual export dimensions
+- The preview shows the clean export composition before download or copy
 - Avoids fixed-layout complexity and browser-specific rendering differences
 
 **Alternatives**:
@@ -144,7 +144,7 @@ boundary; see `docs/testing.md` for measurements and review rationale.
 → **Mitigation**: 85% quality balances file size and visual quality; acceptable for social sharing. Users who need lossless can use screenshot tools.
 
 **Risk**: Many tags cause wrap/overflow on small screens, changing export dimensions
-→ **Mitigation**: Let layout flow naturally; tags wrap as needed. Export captures whatever is visible (responsive). If too wide, consider truncating tag display to N + "X more" but defer to implementation.
+→ **Mitigation**: Let layout flow naturally; tags wrap as needed. Export retains theme badges while omitting interactive controls and redundant metadata. If too wide, consider truncating tag display to N + "X more" but defer to implementation.
 
 **Trade-off**: Share button hidden during reveal vs. capturing mid-animation
 → **Solution**: Hidden button eliminates need to handle animation capture complexity; cleaner UX (share only when result is finalized)
@@ -162,3 +162,11 @@ Rollback: Each feature is feature-flagged or conditional on `display.showShareBu
 
 - Should the exported image include external Scryfall/EDHREC links as QR codes? (Deferred to implementation; for now, just card + tags)
 - What dimensions/aspect ratio should the export target? (Deferred to implementation; start with card native size + padding)
+
+## Approved refinement ? 2026-12-02
+
+The user confirmed clipboard pasting works but rejected the visual appeal of the full-panel image. They selected a clean export layout and explicitly excluded separate color identity and card text because the artwork provides that information. This supersedes exact on-screen/WYSIWYG capture wherever referenced above.
+
+Build the artwork composition only in html2canvas's cloned document: short result heading, card images in their existing order, choice labels when applicable, and visible theme badges. Omit links, buttons, disclosures, prices, separate type/color metadata, and repeated card names. Use existing theme tokens and Tailwind spacing. Keep full, uncropped artwork, current selected card faces, responsive single/multiple columns, and comfortable margins. The live Draw layout and its accessibility content remain unchanged. Preserve preview, JPEG/PNG encoding, cancellation, and lazy loading.
+
+Update capture tests to inspect the clean cloned content and verify exclusion of UI, image order, choice grouping, and theme retention. Browser exports keep the result width but no longer match the original panel height. Recheck all supported widths and inspect the actual exported images before recording layout acceptance. Physical-device checks remain required.
