@@ -23,7 +23,7 @@ beforeEach(() => {
   vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
-const setup = () => render(ShareResultsButton, { props: { target: document.createElement('section'), mode: 'commander' } })
+const setup = (mode = 'commander') => render(ShareResultsButton, { props: { target: document.createElement('section'), mode } })
 
 describe('ShareResultsButton', () => {
   it('previews before export, navigates the menu with arrows and restores focus on Escape', async () => {
@@ -42,8 +42,8 @@ describe('ShareResultsButton', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:preview')
   })
 
-  it('copies a PNG and keeps focus stable when confirming the result', async () => {
-    setup()
+  it.each(['commander', 'choices'])('copies a PNG and keeps focus stable in %s mode', async mode => {
+    setup(mode)
     await fireEvent.click(screen.getByRole('button', { name: 'Share results' }))
     const copy = await screen.findByRole('menuitem', { name: 'Copy' })
     copy.focus()
@@ -54,35 +54,38 @@ describe('ShareResultsButton', () => {
     expect(copy).toHaveFocus()
   })
 
-  it('downloads the preview as a descriptively named JPEG', async () => {
-    setup()
+  it.each(['commander', 'choices'])('downloads a descriptively named JPEG in %s mode', async mode => {
+    setup(mode)
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     await fireEvent.click(screen.getByRole('button', { name: 'Share results' }))
     await fireEvent.click(await screen.findByRole('menuitem', { name: 'Download' }))
     expect(click).toHaveBeenCalledOnce()
-    expect((click.mock.instances[0] as HTMLAnchorElement).download).toMatch(/^randomander-commander-\d{4}-\d{2}-\d{2}\.jpg$/)
+    expect((click.mock.instances[0] as HTMLAnchorElement).download).toMatch(new RegExp(`^randomander-${mode}-[0-9]{4}-[0-9]{2}-[0-9]{2}\\.jpg$`))
     expect(useToast().toasts.value.at(-1)?.message).toBe('Download started')
   })
 
-  it.each(['missing', 'denied'])('offers download when clipboard access is %s', async reason => {
-    if (reason === 'missing') Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
-    else write.mockRejectedValueOnce(new Error('Denied'))
-    setup()
-    await fireEvent.click(screen.getByRole('button', { name: 'Share results' }))
-    await fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy' }))
-    await waitFor(() => expect(useToast().toasts.value.at(-1)?.message).toMatch(/Download/))
-    expect(screen.getByRole('menuitem', { name: 'Download' })).toBeEnabled()
-  })
+  describe.each(['commander', 'choices'])('%s feedback', mode => {
+    it.each(['missing', 'denied'])('offers download when clipboard access is %s', async reason => {
+      if (reason === 'missing') Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
+      else write.mockRejectedValueOnce(new Error('Denied'))
+      setup(mode)
+      await fireEvent.click(screen.getByRole('button', { name: 'Share results' }))
+      await fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy' }))
+      await waitFor(() => expect(useToast().toasts.value.at(-1)?.message).toMatch(/Download/))
+      expect(screen.getByRole('menuitem', { name: 'Download' })).toBeEnabled()
+    })
 
-  it('reports capture failure and permits retry', async () => {
-    vi.mocked(captureResult).mockRejectedValueOnce(new Error('Image export is unavailable in this browser.'))
-    setup()
-    const trigger = screen.getByRole('button', { name: 'Share results' })
-    await fireEvent.click(trigger)
-    await waitFor(() => expect(useToast().toasts.value.at(-1)?.message).toMatch(/unavailable/))
-    expect(trigger).toBeEnabled()
-    await fireEvent.click(trigger)
-    expect(await screen.findByRole('menu')).toBeVisible()
+    it('reports capture failure and permits retry', async () => {
+      vi.mocked(captureResult).mockRejectedValueOnce(new Error('Image export is unavailable in this browser.'))
+      setup(mode)
+      const trigger = screen.getByRole('button', { name: 'Share results' })
+      await fireEvent.click(trigger)
+      await waitFor(() => expect(useToast().toasts.value.at(-1)?.message).toMatch(/unavailable/))
+      expect(trigger).toBeEnabled()
+      await fireEvent.click(trigger)
+      expect(await screen.findByRole('menu')).toBeVisible()
+    })
+
   })
 
   it('closes on Tab and ignores an export that completes after unmount', async () => {

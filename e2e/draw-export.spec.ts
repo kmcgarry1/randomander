@@ -1,5 +1,28 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { cardResponse, createCard, installMockedUpstream } from './fixtures/upstream'
+
+// Inspect the actual floating stack after feedback, including its hit targets.
+const assertFloatingFeedback = async (page: Page) => {
+  const notifications = page.getByRole('status', { name: 'Notifications' })
+  await expect(notifications).toContainText('Download started')
+  const share = page.getByRole('button', { name: 'Share results' })
+  const menu = page.getByRole('menu', { name: 'Export results' })
+  const viewport = page.viewportSize()!
+  const [shareBox, menuBox, toastBox] = await Promise.all([share.boundingBox(), menu.boundingBox(), notifications.boundingBox()])
+  for (const box of [shareBox!, menuBox!, toastBox!]) {
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
+  }
+  expect(menuBox!.y + menuBox!.height).toBeLessThan(shareBox!.y)
+  expect(shareBox!.y + shareBox!.height).toBeLessThan(toastBox!.y)
+  expect(await share.evaluate(el => {
+    const rect = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+  })).toBe(true)
+  await expect(page.getByRole('menuitem', { name: 'Download' })).toBeFocused()
+}
 
 test('skipping reveal and saving keep the cards in place', async ({ page }) => {
   await installMockedUpstream(page, [cardResponse(createCard('Stable Commander'))])
@@ -149,6 +172,7 @@ test('[responsive evidence] captures partner themes and three-card sparks legibl
       const download = await downloadEvent
       const path = testInfo.outputPath(`${mode}-${width}.jpg`)
       await download.saveAs(path)
+      await assertFloatingFeedback(page)
       await testInfo.attach(`${mode} ${width}`, { path, contentType: 'image/jpeg' })
       await page.keyboard.press('Escape')
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -195,6 +219,7 @@ test('[responsive evidence] exports every choice at current viewport width', asy
     const download = await downloadEvent
     const path = testInfo.outputPath(`choices-${width}.jpg`)
     await download.saveAs(path)
+    await assertFloatingFeedback(page)
     await testInfo.attach(`choices ${width}`, { path, contentType: 'image/jpeg' })
     await page.keyboard.press('Escape')
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

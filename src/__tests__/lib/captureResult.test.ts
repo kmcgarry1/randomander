@@ -13,7 +13,7 @@ afterEach(() => { vi.restoreAllMocks(); document.body.replaceChildren() })
 describe('captureResult', () => {
   it.each([1, 2, 3, 4])('captures the full result with %i cards and preserves viewport layout', async count => {
     const target = document.createElement('section')
-    target.innerHTML = Array.from({ length: count }, (_, i) => `<article>Card ${i}<span>Theme: Tokens</span></article>`).join('')
+    target.innerHTML = Array.from({ length: count }, (_, i) => `<article>Card ${i}${count % 2 === 0 ? '<span>Theme: Tokens</span>' : ''}</article>`).join('')
     document.body.append(target)
     const result = await captureResult(target)
     expect(html2canvas).toHaveBeenCalledWith(target, expect.objectContaining({ scale: 1, useCORS: true, windowWidth: window.innerWidth }))
