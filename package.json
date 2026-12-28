@@ -40,14 +40,20 @@
     "@testing-library/vue": "^8.1.0",
     "@types/node": "^26.2.0",
     "@vitejs/plugin-vue": "^6.0.1",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@vitest/coverage-v8": "^4.1.12",
     "@vue/tsconfig": "^0.9.1",
     "husky": "^9.0.3",
     "jsdom": "^30.0.1",
     "tailwindcss": "^4.1.18",
     "typescript": "5.9.3",
     "vite": "^8.2.2",
-    "vitest": "^4.1.11",
+    "vitest": "^4.1.12",
     "vue-tsc": "^3.3.11"
+  },
+  "overrides": {
+    "js-beautify": {
+      "editorconfig": "^4.0.3",
+      "glob": "^14.0.0"
+    }
   }
 }
