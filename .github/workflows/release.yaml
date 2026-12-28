@@ -25,7 +25,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm install --global npm@11.6.2
+      - run: npm install --global npm@11.21.3
       - run: npm ci
       - run: npm run test
       - run: npm run typecheck:test
@@ -43,7 +43,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm install --global npm@11.6.2
+      - run: npm install --global npm@11.21.3
       - run: npm ci
       - run: node scripts/verify-release-tag.mjs
       - run: npm run release:verify
