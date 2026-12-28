@@ -1151,8 +1151,7 @@ describe('Randomander', () => {
     renderApp()
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /^randomize$/i }))
-    await screen.findAllByText('Atraxa, Praetors Voice')
-    const result = screen.getByRole('region', {
+    const result = await screen.findByRole('region', {
       name: /randomizer result/i,
     })
     expect(
