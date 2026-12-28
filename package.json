@@ -49,5 +49,11 @@
     "vite": "^8.4.1",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.3.14"
+  },
+  "overrides": {
+    "js-beautify": {
+      "editorconfig": "^4.0.3",
+      "glob": "^14.0.0"
+    }
   }
 }

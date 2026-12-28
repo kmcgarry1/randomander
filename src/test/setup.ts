@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom'
+import '@testing-library/jest-dom/vitest'
 
 const values = new Map<string, string>()
 const testStorage: Storage = {
